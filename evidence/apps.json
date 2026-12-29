@@ -1,0 +1,89 @@
+{
+  "source": "Four Git commits plus edits in the working tree before UNWIND was installed in the folder",
+  "query": "I entered 81 volunteers instead of 45",
+  "ranked_source": "Volunteer list.md",
+  "revisions": 4,
+  "readers": [
+    "macOS textutil",
+    "git version 2.54.0 (Apple Git-157)",
+    "openpyxl 3.1.5",
+    "Python email.parser",
+    "Python csv",
+    "standalone receipt verifier"
+  ],
+  "questions": [
+    {
+      "asked": "Should Brief.docx · Text 2 follow the correction? It says “Prepare 81 lunch boxes for volunteers.”",
+      "answer": "Change to Prepare 45 lunch boxes for volunteers.",
+      "support": []
+    },
+    {
+      "asked": "Should Order.eml · Subject follow the correction? It says “Please pack 81 lunches”",
+      "answer": "Change to Please pack 45 lunches",
+      "support": []
+    },
+    {
+      "asked": "Should Setup.csv · Plates / Count follow the correction? It says “81”",
+      "answer": "Change to 45",
+      "support": []
+    },
+    {
+      "asked": "Should Expense sheet.xlsx · sheet1!B2 follow Volunteers?",
+      "answer": "Use 1152 · multiply by 23 and add 117",
+      "support": [
+        {
+          "source": "20",
+          "target": 577,
+          "seq": 2
+        },
+        {
+          "source": "32",
+          "target": 853,
+          "seq": 3
+        },
+        {
+          "source": "45",
+          "target": 1152,
+          "seq": 4
+        },
+        {
+          "source": "81",
+          "target": 1980,
+          "seq": 5
+        }
+      ]
+    }
+  ],
+  "fields": 5,
+  "files": 5,
+  "total_dollars": {
+    "current": 1980,
+    "proposed": 1152
+  },
+  "first_digests": {
+    "Expense sheet.xlsx": "6f3e1c365dce7612dc137d9415d1795e56b4adcec0bc73ea2a41994643c15d09",
+    "Brief.docx": "cabc60716ba6069fffb71e73ce1dc00cb4c53442711debe5af08ad79b0d094e7",
+    "Setup.csv": "204b7cb3fc1d0b02607294fef6510fda002f3b7b851097ad3f2e1b98a6d05245",
+    "Volunteer list.md": "df278bd0bc7c978496895234c08149f020126a410c237dbbce3d9827480f098e",
+    "Order.eml": "f49d6fcd3278deb28bc9bb023f0270f119d2d05c29f4a36a286fb9b51911d9b7"
+  },
+  "after_digests": {
+    "Expense sheet.xlsx": "54e61c2f874b1bf0bb184118a2bad73b78c83a8f32a08c58c98af86d431b63fa",
+    "Brief.docx": "a5adf5efc12fe76a9c5973f5849357c0e77737dd93bdd4b419e43b14b8386a0f",
+    "Setup.csv": "2b2b3b401db9f43c897bad91f2a11aa0174385fc0ea1dacaabbc207897ea8399",
+    "Volunteer list.md": "fb7ff7c9d660f73d79136f0dde2b97baf24a39381eabe57ef1de6dae2bb52baf",
+    "Order.eml": "535485c80faf68ec3efa54e758ede5b72a1d0cfad8737a1ec1da3c72e5827a44"
+  },
+  "preserved": [
+    "Banner pickup sentence",
+    "Delivery door",
+    "Ice cost",
+    "Cell style",
+    "Volunteer time",
+    "Plate color",
+    "81 unrelated chairs",
+    "Git HEAD",
+    "Git index"
+  ],
+  "all_document_bytes_restored": true
+}

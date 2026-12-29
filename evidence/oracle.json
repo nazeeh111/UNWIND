@@ -1,0 +1,70 @@
+{
+  "seed_range": [
+    0,
+    1199
+  ],
+  "traces": 1200,
+  "consistent_assignments": 20120,
+  "comparisons": 9072,
+  "choice_dimensions": 4797,
+  "questions_on_sampled_branches": 1041,
+  "cases_with_uncertain_history": 1104,
+  "uncertain_histories_no_questions": 323,
+  "cases_needing_questions": 781,
+  "minimax_depth_histogram": {
+    "0": 419,
+    "1": 494,
+    "2": 232,
+    "3": 46,
+    "4": 8,
+    "5": 1
+  },
+  "factorized_cases": [
+    {
+      "components": 1,
+      "unresolved_inputs": 4,
+      "possible_assignments": "16",
+      "distinct_presents": "2",
+      "worst_questions": 2,
+      "nodes": 8,
+      "elapsed_ms": 0.376
+    },
+    {
+      "components": 4,
+      "unresolved_inputs": 16,
+      "possible_assignments": "65536",
+      "distinct_presents": "16",
+      "worst_questions": 8,
+      "nodes": 23,
+      "elapsed_ms": 0.76
+    },
+    {
+      "components": 12,
+      "unresolved_inputs": 48,
+      "possible_assignments": "281474976710656",
+      "distinct_presents": "4096",
+      "worst_questions": 24,
+      "nodes": 63,
+      "elapsed_ms": 2.34
+    },
+    {
+      "components": 24,
+      "unresolved_inputs": 96,
+      "possible_assignments": "79228162514264337593543950336",
+      "distinct_presents": "16777216",
+      "worst_questions": 48,
+      "nodes": 123,
+      "elapsed_ms": 37.552
+    },
+    {
+      "components": 48,
+      "unresolved_inputs": 192,
+      "possible_assignments": "6277101735386680763835789423207666416102355444464034512896",
+      "distinct_presents": "281474976710656",
+      "worst_questions": 96,
+      "nodes": 243,
+      "elapsed_ms": 468.887
+    }
+  ],
+  "mismatches": 0
+}

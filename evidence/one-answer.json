@@ -1,0 +1,98 @@
+{
+  "seed": 398211,
+  "generated": 2000,
+  "ambiguous": 1392,
+  "valid_arrangements": 67055,
+  "individual_answers_checked": 20398,
+  "measure": "Minimum additional rows correct and collision-free for any one answer",
+  "sum_of_guarantees": {
+    "first": 1473,
+    "most_choices": 1858,
+    "smallest_worst_partition": 1849,
+    "guaranteed_release": 1941
+  },
+  "strict_improvements_over": {
+    "first": 196,
+    "most_choices": 75,
+    "smallest_worst_partition": 82,
+    "guaranteed_release": 0
+  },
+  "highest_improvement_over_all_baselines": 3,
+  "example": {
+    "current": [
+      0,
+      5,
+      2,
+      1,
+      3,
+      6,
+      4
+    ],
+    "domains": [
+      [
+        6
+      ],
+      [
+        4
+      ],
+      [
+        2,
+        3
+      ],
+      [
+        0,
+        1
+      ],
+      [
+        2,
+        3
+      ],
+      [
+        0,
+        5
+      ],
+      [
+        1,
+        5
+      ]
+    ],
+    "base": 0,
+    "choices": {
+      "first": 2,
+      "most_choices": 2,
+      "smallest_worst_partition": 2,
+      "guaranteed_release": 3
+    },
+    "floors": {
+      "2": 2,
+      "3": 5,
+      "4": 2,
+      "5": 5,
+      "6": 5
+    },
+    "possible_gains": {
+      "2": {
+        "2": 2,
+        "3": 2
+      },
+      "3": {
+        "0": 5,
+        "1": 5
+      },
+      "4": {
+        "2": 2,
+        "3": 2
+      },
+      "5": {
+        "0": 5,
+        "5": 5
+      },
+      "6": {
+        "1": 5,
+        "5": 5
+      }
+    },
+    "worlds": 4
+  },
+  "mismatches": 0
+}

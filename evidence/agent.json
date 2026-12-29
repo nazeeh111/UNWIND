@@ -1,0 +1,18 @@
+{
+  "client": "mcp Python SDK 1.28.1",
+  "negotiated": "2025-11-25",
+  "server": "source",
+  "tools": [
+    "unwind_observe",
+    "unwind_draft"
+  ],
+  "fields_shared": 2,
+  "fields_withheld": 2,
+  "unavailable_reference_rejected": true,
+  "proposal": "168 bottles",
+  "corrected": "96 bottles",
+  "later_delivery_preserved": true,
+  "exact_reversal": true,
+  "same_task_after_reversal": "held",
+  "independent_verification": true
+}

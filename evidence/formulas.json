@@ -1,0 +1,42 @@
+{
+  "prior_copies": 0,
+  "instrumented_agents": 0,
+  "direct_input": "sheet1!B2",
+  "other_81_untouched": true,
+  "typed_input_correction": [
+    81,
+    18
+  ],
+  "inferred_from_saved_formulas": 4,
+  "original_caches": "empty",
+  "owner_decisions_about_other_mentions": 1,
+  "independent_reader": "openpyxl 3.1.5",
+  "cache_values": [
+    18,
+    3,
+    531,
+    45,
+    576,
+    81
+  ],
+  "second_engine": "LibreOfficeDev 26.8.0.0.alpha0 2c87e51eeaa2b413ff4ae097b2705eea1995d8e5",
+  "second_engine_after_removing_all_caches": [
+    18,
+    3,
+    531,
+    45,
+    576,
+    81
+  ],
+  "unchanged_formulas": [
+    "=ROUNDUP($B$2/8,0)",
+    "=B2*23+117",
+    "=B3*15",
+    "=SUM(B4:B5)"
+  ],
+  "preserved_formatting": true,
+  "receipt_checked": true,
+  "original_sha256": "b4b7e4cbcfbda1d8c1f7151bd83748fb15a05adeedb79aac156095e746a408a1",
+  "repaired_sha256": "0e03ab10e1f0c60da6a76866c0ebd78817fe32a8b7c0788b386a3ba765b8e04f",
+  "byte_exact_reversal": true
+}

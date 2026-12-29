@@ -1,0 +1,158 @@
+{
+  "seed": 24213,
+  "setup": "Scripted four-file reference application. All scenarios have the same dependency topology.",
+  "scoring": "Corrected reference run supplies evaluator targets. Exact means all 13 parsed fields agree.",
+  "information": "Only UNWIND receives versioned operations and the scripted answer. Restore-right baselines get true affected scopes.",
+  "combined": {
+    "runs": 24,
+    "target_fields": 170,
+    "targets_absent_from_clean_snapshot": 40,
+    "answers": 24,
+    "methods": {
+      "whole_snapshot": {
+        "target_fields_correct": 130,
+        "target_fields_wrong": 40,
+        "collateral_edits": 102,
+        "exact_presents": 2
+      },
+      "restore_right_files": {
+        "target_fields_correct": 130,
+        "target_fields_wrong": 40,
+        "collateral_edits": 82,
+        "exact_presents": 2
+      },
+      "restore_right_fields": {
+        "target_fields_correct": 130,
+        "target_fields_wrong": 40,
+        "collateral_edits": 0,
+        "exact_presents": 4
+      },
+      "root_only": {
+        "target_fields_correct": 14,
+        "target_fields_wrong": 156,
+        "collateral_edits": 0,
+        "exact_presents": 0
+      },
+      "replace_matching_number": {
+        "target_fields_correct": 38,
+        "target_fields_wrong": 132,
+        "collateral_edits": 20,
+        "exact_presents": 0
+      },
+      "unanimous_preview_only": {
+        "target_fields_correct": 158,
+        "target_fields_wrong": 12,
+        "collateral_edits": 0,
+        "exact_presents": 12
+      },
+      "unwind_with_scripted_answer": {
+        "target_fields_correct": 170,
+        "target_fields_wrong": 0,
+        "collateral_edits": 0,
+        "exact_presents": 24
+      }
+    }
+  },
+  "with_later_edits": {
+    "runs": 20,
+    "target_fields": 140,
+    "targets_absent_from_clean_snapshot": 40,
+    "answers": 20,
+    "methods": {
+      "whole_snapshot": {
+        "target_fields_correct": 100,
+        "target_fields_wrong": 40,
+        "collateral_edits": 100,
+        "exact_presents": 0
+      },
+      "restore_right_files": {
+        "target_fields_correct": 100,
+        "target_fields_wrong": 40,
+        "collateral_edits": 80,
+        "exact_presents": 0
+      },
+      "restore_right_fields": {
+        "target_fields_correct": 100,
+        "target_fields_wrong": 40,
+        "collateral_edits": 0,
+        "exact_presents": 0
+      },
+      "root_only": {
+        "target_fields_correct": 10,
+        "target_fields_wrong": 130,
+        "collateral_edits": 0,
+        "exact_presents": 0
+      },
+      "replace_matching_number": {
+        "target_fields_correct": 30,
+        "target_fields_wrong": 110,
+        "collateral_edits": 20,
+        "exact_presents": 0
+      },
+      "unanimous_preview_only": {
+        "target_fields_correct": 130,
+        "target_fields_wrong": 10,
+        "collateral_edits": 0,
+        "exact_presents": 10
+      },
+      "unwind_with_scripted_answer": {
+        "target_fields_correct": 140,
+        "target_fields_wrong": 0,
+        "collateral_edits": 0,
+        "exact_presents": 20
+      }
+    }
+  },
+  "controls": {
+    "runs": 4,
+    "target_fields": 30,
+    "targets_absent_from_clean_snapshot": 0,
+    "answers": 4,
+    "methods": {
+      "whole_snapshot": {
+        "target_fields_correct": 30,
+        "target_fields_wrong": 0,
+        "collateral_edits": 2,
+        "exact_presents": 2
+      },
+      "restore_right_files": {
+        "target_fields_correct": 30,
+        "target_fields_wrong": 0,
+        "collateral_edits": 2,
+        "exact_presents": 2
+      },
+      "restore_right_fields": {
+        "target_fields_correct": 30,
+        "target_fields_wrong": 0,
+        "collateral_edits": 0,
+        "exact_presents": 4
+      },
+      "root_only": {
+        "target_fields_correct": 4,
+        "target_fields_wrong": 26,
+        "collateral_edits": 0,
+        "exact_presents": 0
+      },
+      "replace_matching_number": {
+        "target_fields_correct": 8,
+        "target_fields_wrong": 22,
+        "collateral_edits": 0,
+        "exact_presents": 0
+      },
+      "unanimous_preview_only": {
+        "target_fields_correct": 28,
+        "target_fields_wrong": 2,
+        "collateral_edits": 0,
+        "exact_presents": 2
+      },
+      "unwind_with_scripted_answer": {
+        "target_fields_correct": 30,
+        "target_fields_wrong": 0,
+        "collateral_edits": 0,
+        "exact_presents": 4
+      }
+    }
+  },
+  "verified_repairs": 24,
+  "byte_exact_reversals": 24
+}

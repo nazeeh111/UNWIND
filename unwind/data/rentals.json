@@ -1,0 +1,12 @@
+{
+  "model": "qwen3:0.6b",
+  "runtime": "llama.cpp aa16847d7",
+  "weights": "sha256:7f4030143c1c477224c5434f8272c662a8b042079a0a584f0a27a1684fe2e1fa",
+  "decoding": "greedy",
+  "promptHash": "30e00829735afe0b7ac039a1c48ff4e5ae2e5d6b7d8e9f05068c8e1585c90acd",
+  "responseHash": "28cb154bc81b8634912b2902f01bd206dd9de23a2a510c0ba725f430054e7b2c",
+  "result": {
+    "tablecloths": 8,
+    "lanterns": 4
+  }
+}

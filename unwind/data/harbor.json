@@ -1,0 +1,35 @@
+{
+  "schema": "unwind.replicas/1",
+  "actions": [
+    {"id":"a","actor":"You","label":"Ferry tickets","writes":[
+       {"id":"old","path":"Trip.md","field":"Pier","observed":"Pier 12"}
+    ]},
+    {"id":"b","actor":"You","label":"Changed the ferry pier","writes":[
+       {"id":"typo","path":"Trip.md","field":"Pier","observed":"Pier 21","previous":"old"}
+    ]},
+    {"id":"phone","actor":"Trip assistant","choice":"Follow the ferry ticket","writes":[
+       {"id":"auto1","path":"Pickup.json","field":"/meet","observed":"Pier 21","expr":{"ref":"typo"}},
+       {"id":"auto2","path":"Welcome.txt","field":"Sign","observed":"Look for us at Pier 21","expr":{"op":"concat","args":["Look for us at ",{"ref":"typo"}]}}
+    ]},
+    {"id":"tablet","actor":"Maya’s tablet","after":["a"],"choice":"Keep Maya’s separate pickup","writes":[
+       {"id":"manual1","path":"Pickup.json","field":"/meet","observed":"Pier 21"},
+       {"id":"manual2","path":"Welcome.txt","field":"Sign","observed":"Look for us at Pier 21"}
+    ]},
+    {"id":"printer","actor":"Printing assistant","writes":[
+       {"id":"printed","path":"Trip.md","field":"Ticket","observed":"Board at Pier 21","expr":{"op":"concat","args":["Board at ",{"ref":"typo"}]}}
+    ]},
+    {"id":"later","actor":"Maya","after":["phone","tablet"],"writes":[
+       {"id":"red","path":"Pickup.json","field":"/car","observed":"Red hatchback"}
+    ]}
+  ],
+  "questions":{"phone|tablet":"Was pickup at the ferry pier, or did Maya choose a separate meeting point?"},
+  "present":[
+    {"path":"Trip.md","field":"Pier","observed":"Pier 21"},
+    {"path":"Trip.md","field":"Ticket","observed":"Board at Pier 21"},
+    {"path":"Pickup.json","field":"/meet","observed":"Pier 21"},
+    {"path":"Pickup.json","field":"/car","observed":"Red hatchback"},
+    {"path":"Welcome.txt","field":"Sign","observed":"Look for us at Pier 21"}
+  ],
+  "external":[{"label":"Sign already printed","reads":["printed"],"simulated":true,
+               "status":"Printed","next":"Check the paper sign before leaving home."}]
+}

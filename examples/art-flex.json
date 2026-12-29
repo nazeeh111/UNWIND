@@ -1,0 +1,9 @@
+{
+  "schema": "unwind.flex/1",
+  "levers": [
+    {"event":"s2.1","options":[{"value":"1","cost":1},{"value":"2","cost":2},{"value":"3","cost":3}]}
+  ],
+  "limits": [{"event":"s5.1","atMost":116}],
+  "questions": 4,
+  "unavailable": []
+}

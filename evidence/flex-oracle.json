@@ -1,0 +1,14 @@
+{
+  "generator_seed": 8813,
+  "cases": 1200,
+  "worlds": 6975,
+  "action_world_pairs": 24264,
+  "pareto_points": 1412,
+  "policy_paths": 7636,
+  "no_guarantee": 205,
+  "unavailable_answers": 351,
+  "costly_zero_question_plan": 600,
+  "multiple_nondominated_options": 373,
+  "positive_cost_question_plans": 330,
+  "mismatches": 0
+}

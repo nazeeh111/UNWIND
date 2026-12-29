@@ -1,0 +1,80 @@
+{
+  "seating": {
+    "checked": true,
+    "files": 6,
+    "changes": 15,
+    "consistent_assignments": 4,
+    "outside_effects": 0,
+    "byte_exact_reversal": true
+  },
+  "kits": {
+    "checked": true,
+    "files": 5,
+    "changes": 9,
+    "consistent_assignments": 2,
+    "outside_effects": 0,
+    "byte_exact_reversal": true
+  },
+  "late": {
+    "checked": true,
+    "verified_proposal_writes": 5,
+    "verified_equal_links": 0,
+    "files": 3,
+    "changes": 5,
+    "consistent_assignments": 1,
+    "outside_effects": 0,
+    "byte_exact_reversal": true
+  },
+  "dinner": {
+    "checked": true,
+    "files": 7,
+    "changes": 14,
+    "consistent_assignments": 2,
+    "outside_effects": 1,
+    "byte_exact_reversal": true
+  },
+  "roster": {
+    "checked": true,
+    "alignment": {
+      "rows": 8,
+      "unique": 6,
+      "safe_writes": 5,
+      "undecided": 2
+    },
+    "files": 6,
+    "changes": 16,
+    "consistent_assignments": 1,
+    "outside_effects": 1,
+    "byte_exact_reversal": true
+  },
+  "passes": {
+    "checked": true,
+    "alignment": {
+      "rows": 7,
+      "unique": 5,
+      "safe_writes": 5,
+      "undecided": 2
+    },
+    "files": 1,
+    "changes": 5,
+    "consistent_assignments": 1,
+    "outside_effects": 0,
+    "byte_exact_reversal": true
+  },
+  "harbor": {
+    "checked": true,
+    "files": 1,
+    "changes": 2,
+    "consistent_assignments": 1,
+    "outside_effects": 1,
+    "byte_exact_reversal": true
+  },
+  "moving": {
+    "checked": true,
+    "files": 4,
+    "changes": 5,
+    "consistent_assignments": 1,
+    "outside_effects": 1,
+    "byte_exact_reversal": true
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "model": "qwen3:0.6b",
+  "runtime": "llama.cpp aa16847d7",
+  "weights": "sha256:7f4030143c1c477224c5434f8272c662a8b042079a0a584f0a27a1684fe2e1fa",
+  "decoding": "greedy",
+  "promptHash": "cf9898995e983d1ee46b615df77b571f85cb023d633c828fc8dd595de5f400e2",
+  "responseHash": "71a792b60f2cc368170e5e05775f5d022b90d320b621aaae3cb526d3b350a2ac",
+  "result": {
+    "guests": 81,
+    "tables": 8,
+    "room": "Glasshouse"
+  }
+}

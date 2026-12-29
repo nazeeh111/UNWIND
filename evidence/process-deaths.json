@@ -1,0 +1,238 @@
+{
+  "kind": "abrupt process exit with os._exit",
+  "verified": 29,
+  "cases": [
+    {
+      "exit": "prepared",
+      "occurrence": 1,
+      "resume": "finish",
+      "already_swapped": 0,
+      "swaps_on_resume": 3,
+      "verified": true
+    },
+    {
+      "exit": "prepared",
+      "occurrence": 1,
+      "resume": "reverse",
+      "already_swapped": 0,
+      "swaps_on_resume": 0,
+      "verified": true
+    },
+    {
+      "exit": "writing",
+      "occurrence": 1,
+      "resume": "finish",
+      "already_swapped": 0,
+      "swaps_on_resume": 3,
+      "verified": true
+    },
+    {
+      "exit": "writing",
+      "occurrence": 1,
+      "resume": "reverse",
+      "already_swapped": 0,
+      "swaps_on_resume": 0,
+      "verified": true
+    },
+    {
+      "exit": "writing",
+      "occurrence": 2,
+      "resume": "finish",
+      "already_swapped": 1,
+      "swaps_on_resume": 2,
+      "verified": true
+    },
+    {
+      "exit": "writing",
+      "occurrence": 2,
+      "resume": "reverse",
+      "already_swapped": 1,
+      "swaps_on_resume": 1,
+      "verified": true
+    },
+    {
+      "exit": "writing",
+      "occurrence": 3,
+      "resume": "finish",
+      "already_swapped": 2,
+      "swaps_on_resume": 1,
+      "verified": true
+    },
+    {
+      "exit": "writing",
+      "occurrence": 3,
+      "resume": "reverse",
+      "already_swapped": 2,
+      "swaps_on_resume": 2,
+      "verified": true
+    },
+    {
+      "exit": "content",
+      "occurrence": 1,
+      "resume": "finish",
+      "already_swapped": 0,
+      "swaps_on_resume": 3,
+      "verified": true
+    },
+    {
+      "exit": "content",
+      "occurrence": 1,
+      "resume": "reverse",
+      "already_swapped": 0,
+      "swaps_on_resume": 0,
+      "verified": true
+    },
+    {
+      "exit": "content",
+      "occurrence": 2,
+      "resume": "finish",
+      "already_swapped": 1,
+      "swaps_on_resume": 2,
+      "verified": true
+    },
+    {
+      "exit": "content",
+      "occurrence": 2,
+      "resume": "reverse",
+      "already_swapped": 1,
+      "swaps_on_resume": 1,
+      "verified": true
+    },
+    {
+      "exit": "content",
+      "occurrence": 3,
+      "resume": "finish",
+      "already_swapped": 2,
+      "swaps_on_resume": 1,
+      "verified": true
+    },
+    {
+      "exit": "content",
+      "occurrence": 3,
+      "resume": "reverse",
+      "already_swapped": 2,
+      "swaps_on_resume": 2,
+      "verified": true
+    },
+    {
+      "exit": "staged",
+      "occurrence": 1,
+      "resume": "finish",
+      "already_swapped": 0,
+      "swaps_on_resume": 3,
+      "verified": true
+    },
+    {
+      "exit": "staged",
+      "occurrence": 1,
+      "resume": "reverse",
+      "already_swapped": 0,
+      "swaps_on_resume": 0,
+      "verified": true
+    },
+    {
+      "exit": "staged",
+      "occurrence": 2,
+      "resume": "finish",
+      "already_swapped": 1,
+      "swaps_on_resume": 2,
+      "verified": true
+    },
+    {
+      "exit": "staged",
+      "occurrence": 2,
+      "resume": "reverse",
+      "already_swapped": 1,
+      "swaps_on_resume": 1,
+      "verified": true
+    },
+    {
+      "exit": "staged",
+      "occurrence": 3,
+      "resume": "finish",
+      "already_swapped": 2,
+      "swaps_on_resume": 1,
+      "verified": true
+    },
+    {
+      "exit": "staged",
+      "occurrence": 3,
+      "resume": "reverse",
+      "already_swapped": 2,
+      "swaps_on_resume": 2,
+      "verified": true
+    },
+    {
+      "exit": "swapped",
+      "occurrence": 1,
+      "resume": "finish",
+      "already_swapped": 1,
+      "swaps_on_resume": 2,
+      "verified": true
+    },
+    {
+      "exit": "swapped",
+      "occurrence": 1,
+      "resume": "reverse",
+      "already_swapped": 1,
+      "swaps_on_resume": 1,
+      "verified": true
+    },
+    {
+      "exit": "swapped",
+      "occurrence": 2,
+      "resume": "finish",
+      "already_swapped": 2,
+      "swaps_on_resume": 1,
+      "verified": true
+    },
+    {
+      "exit": "swapped",
+      "occurrence": 2,
+      "resume": "reverse",
+      "already_swapped": 2,
+      "swaps_on_resume": 2,
+      "verified": true
+    },
+    {
+      "exit": "swapped",
+      "occurrence": 3,
+      "resume": "finish",
+      "already_swapped": 3,
+      "swaps_on_resume": 0,
+      "verified": true
+    },
+    {
+      "exit": "swapped",
+      "occurrence": 3,
+      "resume": "reverse",
+      "already_swapped": 3,
+      "swaps_on_resume": 3,
+      "verified": true
+    },
+    {
+      "exit": "verified",
+      "occurrence": 1,
+      "resume": "finish",
+      "already_swapped": 3,
+      "swaps_on_resume": 0,
+      "verified": true
+    },
+    {
+      "exit": "verified",
+      "occurrence": 1,
+      "resume": "reverse",
+      "already_swapped": 3,
+      "swaps_on_resume": 3,
+      "verified": true
+    },
+    {
+      "exit": "committed",
+      "occurrence": 1,
+      "resume": "finish",
+      "already_swapped": 3,
+      "swaps_on_resume": 0,
+      "verified": true
+    }
+  ]
+}

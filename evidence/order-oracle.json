@@ -1,0 +1,17 @@
+{
+  "seeds": [
+    0,
+    499
+  ],
+  "packets": 500,
+  "permutations_examined": 480738,
+  "nonroot_read_edges": 500,
+  "injected_read_cycles_rejected": 500,
+  "joint_winner_sets_compared": 500,
+  "joint_corrected_sets_compared": 500,
+  "consistent_orders": 31527,
+  "distinct_winner_tuples": 1538,
+  "distinct_corrected_presents": 1272,
+  "packets_with_rejected_cycles": 218,
+  "mismatches": 0
+}
