@@ -94,6 +94,10 @@ ARITY = {
     "if": 3,
     "eq": 2,
     "plus": 2,
+    "sheetAdd": 2,
+    "sheetMultiply": 2,
+    "sheetRound": 2,
+    "sheetDivide": 2,
     "times": 2,
     "ceildiv": 2,
     "atleast": 2,
@@ -122,6 +126,10 @@ def calculate(name, a):
             return same(*a)
         if name == "atleast" and numeric:
             return a[0] >= a[1]
+        if name in ("sheetAdd", "sheetMultiply", "sheetRound", "sheetDivide"):
+            from .sheets import arithmetic
+
+            return arithmetic(name, a)
         if name == "plus" and numeric:
             return a[0] + a[1]
         if name == "times" and numeric:
@@ -151,7 +159,7 @@ def calculate(name, a):
         if name == "opaque":
             # Only keep a nondeterministic result when its recorded input agrees.
             return a[2] if same(a[0], a[1]) else BAD
-    except (OverflowError, ValueError, TypeError):
+    except (ArithmeticError, ValueError, TypeError):
         pass
     return BAD
 

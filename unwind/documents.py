@@ -51,6 +51,7 @@ class Part:
         self.data = data
         self.spans = {}
         self.formulas = {}
+        self.numbers = set()
 
     def add(self, key, start, end, value, encode=encode_line):
         require(0 <= start <= end <= len(self.data), "Invalid document boundary.")
@@ -77,11 +78,14 @@ class Part:
 class Document:
     def __init__(self, name, raw, parts, bom=b""):
         self.name, self.raw, self.parts, self.bom = name, raw, parts, bom
+        self.local_message = any(getattr(p, "local_message", False) for p in parts.values())
         self.fields = {}
         self.formulas = {}
+        self.numbers = set()
         self.empty_results = set()
         for part in parts.values():
             self.formulas.update(part.formulas)
+            self.numbers.update(part.numbers)
             self.empty_results.update(
                 k for k in part.formulas if part.spans[k].start == part.spans[k].end
             )
@@ -173,8 +177,20 @@ def draft(text):
         headers[k] = value.strip().lower()
         if k == "subject" and "=?" not in value:
             p.add("Subject", start + len(line) - len(value.lstrip()), start + len(line), value.lstrip())
+    # A local composition exported by a text editor may only have To and
+    # Subject. Its delivery status is unknown. Mark every write for separate
+    # disclosure and refuse any sender, date, transport or status header.
+    p.local_message = "x-unsent" not in headers
+    if p.local_message:
+        require(
+            headers.get("to")
+            and headers.get("subject")
+            and headers.keys()
+            <= {"to", "subject", "mime-version", "content-type", "content-transfer-encoding"},
+            "Choose a plain draft with a local composition header.",
+        )
     require(
-        headers.get("x-unsent") == "1"
+        (headers.get("x-unsent") == "1" or p.local_message)
         and headers.get("content-type", "text/plain").split(";")[0].strip() == "text/plain"
         and headers.get("content-transfer-encoding", "8bit") in ("8bit", "7bit")
         and "received" not in headers
@@ -496,18 +512,19 @@ def xmlpart(payload, member, is_word):
             if (
                 tag == SHEET + "v"
                 and cell.get("t", "n") == "n"
-                and (label in formulas or re.fullmatch(r"-?\d{1,15}", value))
+                and (label in formulas or re.fullmatch(r"-?\d{1,15}(?:\.\d{1,8})?", value))
             ):
+                from .sheets import number
 
-                def integer(v):
-                    require(type(v) is int and abs(v) < 10**15, "Enter a whole number for this cell.")
-                    return str(v)
+                def numeric(v):
+                    return str(number(v))
 
                 if label in formulas:
                     require(label not in caches, "Duplicate formula result.")
-                    caches[label] = (at, stop, value, integer)
+                    caches[label] = (at, stop, value, numeric)
                 else:
-                    p.add(label, at, stop, int(value), integer)
+                    p.numbers.add(label)
+                    p.add(label, at, stop, number(value), numeric)
             if tag == SHEET + "t" and cell.get("t") == "inlineStr" and stack[-1][0] == SHEET + "is":
                 p.add(label, at, stop, value, as_text)
 

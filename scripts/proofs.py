@@ -21,6 +21,16 @@ from unwind.planner import apply_plan, catalog, consider, preview, receipt
 
 
 def select(j, kind):
+    if kind == "packing":
+        from unwind.intent import quote_request
+
+        return quote_request(j, "We ordered 72 prints, not 96. Keep the negotiated percentage.")[
+            "request"
+        ], {"quote.inputs": 1}
+    if kind == "quote":
+        from unwind.intent import quote_request
+
+        return quote_request(j, "The quote had 42 instead of 24")["request"], {"quote.terms": 1}
     if kind == "roster":
         return {**discover(j.verify_current())[0], "partial": True}, {}
     if kind == "passes":
@@ -77,12 +87,25 @@ def run(target):
         "",
         "```sh",
     ]
-    for kind in ("seating", "kits", "late", "dinner", "roster", "passes", "harbor", "moving"):
+    for kind in (
+        "quote",
+        "packing",
+        "seating",
+        "kits",
+        "late",
+        "dinner",
+        "roster",
+        "passes",
+        "harbor",
+        "moving",
+    ):
         with Journal(create_demo(root / kind, kind)) as j:
             original = j.current.copy()
             request, answers = select(j, kind)
             p = preview(j, request, answers)
             assert p["ready"] and j.current == original, kind
+            if kind in ("packing", "quote"):
+                assert len(p["writes"]) == 3, (kind, p["quote"]["held"])
             result = apply_plan(j, request, answers, p["approval"])
             fingerprint = j.head
             data = receipt(j, result["id"], True)

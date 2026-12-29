@@ -1,0 +1,71 @@
+{
+  "scope": "Two fictional examples authored by separate fresh-context reviewers from a brief. The first frozen implementation handled neither. Both were used to correct the code before these checks.",
+  "first_attempt": [
+    "Did not distinguish the account of a past change from the requested quantity.",
+    "Skipped a workbook ratio and missed a target quantity expressed in a separate sentence."
+  ],
+  "input": "Three ordered folders per example, created with python-docx, openpyxl and plain text. No operation history.",
+  "readers": [
+    "python-docx 1.2.0",
+    "openpyxl 3.1.5",
+    "standalone verifier"
+  ],
+  "runs": [
+    {
+      "case": "brass",
+      "policy": "fixed",
+      "reviewer_choice": true,
+      "visible_total": 1950,
+      "questions": 1,
+      "files": 3,
+      "edits": 7,
+      "stale_approval_rejected": true,
+      "whole_documents_match": true,
+      "independent_receipt_check": true,
+      "older_files_unchanged": true,
+      "byte_exact_reversal": true
+    },
+    {
+      "case": "brass",
+      "policy": "rate",
+      "reviewer_choice": false,
+      "visible_total": 2100,
+      "questions": 1,
+      "files": 3,
+      "edits": 9,
+      "stale_approval_rejected": true,
+      "whole_documents_match": true,
+      "independent_receipt_check": true,
+      "older_files_unchanged": true,
+      "byte_exact_reversal": true
+    },
+    {
+      "case": "lights",
+      "policy": "fixed",
+      "reviewer_choice": false,
+      "visible_total": 880,
+      "questions": 1,
+      "files": 3,
+      "edits": 9,
+      "stale_approval_rejected": true,
+      "whole_documents_match": true,
+      "independent_receipt_check": true,
+      "older_files_unchanged": true,
+      "byte_exact_reversal": true
+    },
+    {
+      "case": "lights",
+      "policy": "rate",
+      "reviewer_choice": true,
+      "visible_total": 900,
+      "questions": 1,
+      "files": 3,
+      "edits": 9,
+      "stale_approval_rejected": true,
+      "whole_documents_match": true,
+      "independent_receipt_check": true,
+      "older_files_unchanged": true,
+      "byte_exact_reversal": true
+    }
+  ]
+}

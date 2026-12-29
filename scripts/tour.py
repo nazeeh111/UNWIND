@@ -15,10 +15,10 @@ from unwind.service import dispatch
 TOUR = r"""
 const tours=DATA;
 window.unwindTour = async ({cmd,workspace,seq,request={},answers={},query=''})=>{
-    const t=tours[workspace]||tours.roster;
+    const t=tours[workspace]||tours.quote;
     switch(cmd){
         case 'start':case 'state':return t.state;
-        case 'find':return {matches:t.root?[t.root]:[],repairs:t.spec?[t.spec]:[]};
+        case 'find':return {matches:t.root?[t.root]:[],repairs:t.spec?[t.spec]:[],suggestion:t.suggestion};
         case 'history':return t.history[seq];
         case 'consider':return t.flex;
         case 'preview':{
@@ -51,7 +51,10 @@ def collect(base, kind, query):
         return dispatch(base, {"cmd": cmd, "workspace": identity, **kw})
 
     lookup = call("find", query=query)
-    if kind == "late":
+    if kind in ("quote","packing"):
+        first = spec = None
+        req = lookup["suggestion"]["request"]
+    elif kind == "late":
         spec = first = None
         req = {"kind": "proposal", "packet": state["offer"]}
         state["receipts"] = []
@@ -83,7 +86,9 @@ def collect(base, kind, query):
             plans["deferred"] = call("preview", request={**req, "defer": p["proposal"]["held"]})
             assert plans["deferred"]["ready"]
         else:
-            assert p["ready"]
+            assert p["ready"], (kind,answers,p["errors"])
+            if kind in ("packing","quote"):
+                assert len(p["writes"])==3, (kind,p["quote"]["held"])
 
     visit({})
     flex = None
@@ -118,6 +123,7 @@ def collect(base, kind, query):
     return {
         "state": state,
         "root": first,
+        "suggestion": lookup.get("suggestion") if kind in ("quote","packing") else None,
         "flex": flex,
         "spec": spec,
         "plans": plans,
@@ -130,6 +136,8 @@ def create():
     work.mkdir(mode=0o700, exist_ok=True)
     base = Path(tempfile.mkdtemp(dir=work, prefix="tour-build-"))
     cases = {
+        "packing": "We ordered 72 prints, not 96. Keep the negotiated percentage.",
+        "quote": "I put 42 mugs instead of 24 on the quote. Keep the negotiated discount.",
         "roster": "I sorted the email column by itself",
         "dinner": "I typed 81 guests instead of 18 for Mom’s birthday",
         "seating": "I mistyped the guest count for dinner",

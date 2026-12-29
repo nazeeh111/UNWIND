@@ -144,19 +144,11 @@ def _connect(base, kind, root=None, earlier=None, revisions=None, secret=None):
 
             require(not earlier, "Choose one source of history.")
             records = read_history(selected, revisions)
+        copies = None
         if earlier:
-            previous = Folder(earlier)
-            try:
-                require(
-                    previous.identity != selected.identity
-                    and not base.resolve().is_relative_to(previous.path)
-                    and not previous.path.is_relative_to(base.resolve()),
-                    "Choose a different folder containing earlier copies.",
-                )
-                old, _ = previous.scan()
-                require(old.keys() & files.keys(), "The earlier folder needs matching filenames.")
-            finally:
-                os.close(previous.fd)
+            from .revisions import read_copies
+
+            copies = read_copies(selected, earlier, base)
         for item in workspaces(base):
             if item.get("folder") == str(selected.path):
                 require(
@@ -175,9 +167,12 @@ def _connect(base, kind, root=None, earlier=None, revisions=None, secret=None):
 
             import_history(j, records)
             return name
-        if earlier:
-            j.capture("Earlier copies", "Imported", source=earlier)
-        j.capture("Current files" if earlier else "First saved copy", "On this Mac")
+        if copies:
+            from .revisions import import_copies
+
+            import_copies(j, copies)
+        else:
+            j.capture("First saved copy", "On this Mac")
     return name
 
 
@@ -219,7 +214,7 @@ def dispatch(base, msg):
             if active:
                 name = active[0]["id"]
             else:
-                name = new_workspace(base, "dinner")
+                name = new_workspace(base, "quote")
         elif cmd == "demo":
             secret = None
             require(msg.get("example") in EXAMPLES, "Select an example.")
@@ -258,6 +253,20 @@ def dispatch(base, msg):
                     None,
                 )
                 example = {"offer": packet}
+            if (
+                msg.get("firstLook")
+                and name.startswith("quote-")
+                and not j.pending
+                and len(j.snapshots) == 3
+            ):
+                from .intent import quote_request
+
+                try:
+                    request = quote_request(j, "I put 42 mugs instead of 24 on the quote")["request"]
+                    example["firstLook"] = preview(j, request)
+                except Stop:
+                    # An edited example still needs the normal history screen.
+                    pass
             return {
                 **state(j),
                 **example,
@@ -278,14 +287,25 @@ def dispatch(base, msg):
                 documents = j.verify_current()
                 repairs = discover(documents, query)
                 tables = inventory(documents)
-            from .intent import suggest
+            from .intent import quote_request, suggest
 
+            suggestion = suggest(j, query) if query else None
+            if (
+                not query
+                and name.startswith("home-")
+                and not j.pending
+                and any(n.lower().endswith(".xlsx") for n in j.current)
+            ):
+                try:
+                    suggestion = quote_request(j, "wrong quantity on my quote")
+                except Stop:
+                    pass
             return {
                 "matches": matches,
                 "head": j.head,
                 "repairs": repairs,
                 "tables": tables,
-                "suggestion": suggest(j, query) if query else None,
+                "suggestion": suggestion,
             }
         if cmd == "capture":
             event = j.capture(msg.get("label", "").strip() or "Saved changes", "On this Mac")

@@ -1,0 +1,70 @@
+{
+  "scope": "Two fresh-reader acceptance examples. Both initially failed intake. The revised code was developed against them. Fictional email domains use .test here.",
+  "first_attempt": "Both descriptions missed the quantity pair. Neither local composition had a delivery marker. One file set also needed inverse calculation with only earlier copies of the quote.",
+  "runs": [
+    {
+      "case": "trays",
+      "question": "How was the discount agreed?",
+      "answer": "Keep 10% off · total $810.00",
+      "reviewer_choice": true,
+      "total": 810,
+      "files": 3,
+      "edits": 9,
+      "unchanged_formula_count": 2,
+      "stale_approval_rejected": true,
+      "earlier_files_unchanged": true,
+      "all_visible_values_checked": true,
+      "independent_receipt_check": true,
+      "separate_recalculation": false,
+      "exact_reversal": true
+    },
+    {
+      "case": "trays",
+      "question": "How was the discount agreed?",
+      "answer": "Keep $120.00 off · total $780.00",
+      "reviewer_choice": false,
+      "total": 780,
+      "files": 3,
+      "edits": 7,
+      "unchanged_formula_count": 2,
+      "stale_approval_rejected": true,
+      "earlier_files_unchanged": true,
+      "all_visible_values_checked": true,
+      "independent_receipt_check": true,
+      "separate_recalculation": false,
+      "exact_reversal": true
+    },
+    {
+      "case": "mugs",
+      "question": "How should the order reach 60 mugs?",
+      "answer": "Cartons 6 · Mugs per carton 10",
+      "reviewer_choice": true,
+      "total": 1275,
+      "files": 3,
+      "edits": 10,
+      "unchanged_formula_count": 4,
+      "stale_approval_rejected": true,
+      "earlier_files_unchanged": true,
+      "all_visible_values_checked": true,
+      "independent_receipt_check": true,
+      "separate_recalculation": true,
+      "exact_reversal": true
+    },
+    {
+      "case": "mugs",
+      "question": "How should the order reach 60 mugs?",
+      "answer": "Cartons 5 · Mugs per carton 12",
+      "reviewer_choice": false,
+      "total": 1275,
+      "files": 3,
+      "edits": 10,
+      "unchanged_formula_count": 4,
+      "stale_approval_rejected": true,
+      "earlier_files_unchanged": true,
+      "all_visible_values_checked": true,
+      "independent_receipt_check": true,
+      "separate_recalculation": true,
+      "exact_reversal": true
+    }
+  ]
+}

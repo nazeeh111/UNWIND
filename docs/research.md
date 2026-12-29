@@ -4,6 +4,10 @@
 
 The motivating unit is an editable field read at a particular version. A file can contain a dependent result, independent work and a new use of the same wrong number. Both deleting the file’s subsequent history and replacing each occurrence of that number can lose valuable work.
 
+## First use without a supplied history
+
+The [quote study](quotes.md) connects two problems. Identical observed prices can imply different future amounts. Conversely, two input changes can produce an identical total while requiring different physical commitments. The studies of [identical evidence](../evidence/quote-twins.json) and [inverse input intervals](../evidence/inverse-oracle.json) check these cases separately. The [first two](../evidence/quotes.json) and [next two](../evidence/quote-transfer.json) independently authored examples were each used for subsequent debugging. They are retained as acceptance cases.
+
 ## Three decisions that change the result
 
 **One answer left.** An owner can sometimes settle only one identity in a damaged list. The person whose identity divides the remaining histories most evenly may unlock fewer safe repairs than another person. The [trip-pass counterexample](../evidence/one-answer.json) has four feasible arrangements. Asking about Cara guarantees two correct rows. Asking about Dev guarantees five. Both questions split the arrangements evenly. The difference comes from which displaced values can safely move together.

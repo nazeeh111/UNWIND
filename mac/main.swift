@@ -241,7 +241,12 @@ final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate,
       #else
         let protect = req["protect"] as? Bool == true
         let compare = req["compare"] as? Bool == true
+        let copies = req["copies"] as? Int ?? 1
         let git = req["git"] as? Bool == true
+        guard !compare || ((1...24).contains(copies) && !git) else {
+          sendReply(failure("Choose one to 24 earlier folders or local Git history."))
+          return
+        }
         guard
           let path = folderPicker(
             "Choose today’s work folder. UNWIND will save local copies of supported documents directly inside it."
@@ -260,13 +265,19 @@ final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate,
         }
         if git { req["git"] = 30 }
         if compare {
-          guard
-            let older = folderPicker("Choose the earlier folder. UNWIND only reads these copies.")
-          else {
-            sendReply(canceled)
-            return
+          var earlier: [String] = []
+          for number in 1...copies {
+            guard
+              let older = folderPicker(
+                "Earlier folder \(number) of \(copies). Start with the oldest. Only files with matching names will be read."
+              )
+            else {
+              sendReply(canceled)
+              return
+            }
+            earlier.append(older)
           }
-          req["earlier"] = older
+          req["earlier"] = earlier
         }
         send(req, sendReply)
       #endif
@@ -310,7 +321,7 @@ final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate,
         save.nameFieldStringValue = "UNWIND evidence.json"
         save.allowedContentTypes = [.json]
         save.message =
-          "This readable report contains private document contents. Choose a new, private file outside the tracked folder."
+          "This readable report contains private documents and can include earlier versions. Choose a new, private file outside the tracked folder."
         guard save.runModal() == .OK, let url = save.url else {
           sendReply(canceled)
           return

@@ -1,4 +1,34 @@
 {
+  "quote": {
+    "checked": true,
+    "quote": {
+      "saved_revisions": 3,
+      "policy": "rate",
+      "total_cents": 32400,
+      "witnesses": 13,
+      "questions_answered": 1
+    },
+    "files": 3,
+    "changes": 10,
+    "consistent_assignments": 1,
+    "outside_effects": 0,
+    "byte_exact_reversal": true
+  },
+  "packing": {
+    "checked": true,
+    "quote": {
+      "saved_revisions": 3,
+      "policy": "rate",
+      "total_cents": 115200,
+      "witnesses": 16,
+      "questions_answered": 1
+    },
+    "files": 3,
+    "changes": 10,
+    "consistent_assignments": 1,
+    "outside_effects": 0,
+    "byte_exact_reversal": true
+  },
   "seating": {
     "checked": true,
     "files": 6,

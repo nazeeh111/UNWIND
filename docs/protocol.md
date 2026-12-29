@@ -39,13 +39,19 @@ cat "$work/back.json"
 
 Reversal has its own preview and approval. It is evaluated against today’s files, including later independent edits. A fresh, unchanged example should reverse byte for byte. An interrupted attempt instead appears in `status`. Follow the [restart guide](safety.md) before taking another action.
 
+## Quotes and calculated quantities
+
+The [first-use guide](quotes.md) covers price ambiguity, single-input corrections and exact reversal. `quote HISTORY DESCRIPTION` returns a full preview. `describe` can also identify a quote intervention from an ordinary correction. Choose the displayed zero-based option with `--answers`. Under `quote.inputs` the options refer to distinct editable inputs that reach the requested quantity. Under `quote.terms` the alternatives refer to monetary agreements. An unresolved question has no approval. Some secondary links can remain explicitly on hold when other changes are ready.
+
+The `quote` section includes the price stages, file observations, supporting number spans, per-question comparisons, omitted values and any inverse alternatives. Amounts are integer cents. `rateBps` is in hundredths of a percentage point. The `localMessages` list identifies changed local mail files whose delivery status is unknown. A full export includes supporting older documents. Treat it as private.
+
 ## Bring your own history
 
-A new journal and its selected folder must be separate. Point the program at a small working copy that you own. Use only one of the following initialization commands. The first has no prior history. The second compares two folders. The third imports local Git commits for supported files still present.
+A new journal and its selected folder must be separate. Point the program at a small working copy that you own. Choose one initialization command. The first records the current folder, which can already contain numbered siblings. Repeat `--earlier` up to 24 times in chronological order. The final form imports local Git commits for supported files still present.
 
 ```sh
 python3 -B -m unwind init "$history" "$folder"
-python3 -B -m unwind init "$history" "$folder" --earlier "$previous"
+python3 -B -m unwind init "$history" "$folder" --earlier "$oldest" --earlier "$previous"
 python3 -B -m unwind init "$history" "$folder" --git 30
 ```
 

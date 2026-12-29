@@ -810,6 +810,8 @@ class Journal:
                 after[name] = self.put(raw)
                 stages[name] = f".unwind-{repair}-{i}"
             self.verify_versions(before, after)
+            for sample in plan.get("quote", {}).get("sources", []):
+                self.verify_versions(sample["files"])
             for witness in plan.get("proposal", {}).get("sources", []):
                 self.blob(witness["originalHash"])
             self.append(

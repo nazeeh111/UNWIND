@@ -5,6 +5,8 @@
     sheet = $('#sheet'),
     notice = $('#status');
   const demoPrompts = {
+    packing: 'We ordered 72 prints, not 96. Keep the negotiated percentage.',
+    quote: 'I put 42 mugs instead of 24 on the quote. Keep the negotiated discount.',
     late: 'I corrected the attendance to 48. Don’t let a late assistant put 84 back.',
     kits: 'I entered 71 students instead of 17. I can’t remember the pack size.',
     passes: 'The pass column got scrambled. I can only ask one person.',
@@ -194,7 +196,7 @@
     </nav>
     <nav aria-label="Folders"><div class="navLabel">${tour ? 'Explore examples' : 'Folders'}</div>${spaces}
     ${tour ? '' : button('connect', icon('plus') + 'Add a folder', '', 'add')}</nav>
-    ${tour ? '' : `<nav aria-label="Try a fresh example"><div class="navLabel">Try a fresh example</div>${nav('demo', 'path', 'Volunteer mix-up', 'roster')}${nav('demo', 'path', 'Trip passes', 'passes')}${nav('demo', 'path', 'Art club order', 'kits')}${nav('demo', 'agent', 'Late assistant', 'late')}${nav('demo', 'undo', 'Birthday dinner', 'dinner')}${nav('demo', 'undo', 'Moving day', 'moving')}${nav('demo', 'undo', 'AI seating plan', 'seating')}${nav('demo', 'undo', 'Ferry pickup', 'harbor')}</nav>`}
+    ${tour ? '' : `<nav aria-label="Try a fresh example"><div class="navLabel">Try a fresh example</div>${nav('demo', 'path', 'Studio quote', 'quote')}${nav('demo', 'sheet', 'Print studio', 'packing')}${nav('demo', 'path', 'Volunteer mix-up', 'roster')}${nav('demo', 'path', 'Trip passes', 'passes')}${nav('demo', 'path', 'Art club order', 'kits')}${nav('demo', 'agent', 'Late assistant', 'late')}${nav('demo', 'undo', 'Birthday dinner', 'dinner')}${nav('demo', 'undo', 'Moving day', 'moving')}${nav('demo', 'undo', 'AI seating plan', 'seating')}${nav('demo', 'undo', 'Ferry pickup', 'harbor')}</nav>`}
     <footer>${ws.protected ? nav('lock', 'shield', 'Lock history') : ''}${nav('help', 'help', 'How it works', '', page === 'help')}
       <p class="row">${icon('shield')}${tour ? 'Read-only tour' : ws.protected ? 'Encrypted history' : 'Stored on this Mac'}</p></footer></aside>`;
   }
@@ -212,9 +214,7 @@
   }
   function mappingText(a) {
     return a.anchors
-      .map((k) =>
-        a.anchorMap?.[k] && a.anchorMap[k] !== k ? esc(k) + ' ↔ ' + esc(a.anchorMap[k]) : esc(k),
-      )
+      .map((k) => (a.anchorMap?.[k] && a.anchorMap[k] !== k ? esc(k) + ' ↔ ' + esc(a.anchorMap[k]) : esc(k)))
       .join(', ');
   }
   function rosterCard(a, i) {
@@ -285,10 +285,7 @@
     if (a.conflict) return '';
     const included = a.links.filter((c) => c.include).length;
     const deferred = a.deferred || [];
-    const skipped = [
-      ...deferred.map((c) => ({ ...c, reason: 'Excluded from this repair' })),
-      ...a.unpaired,
-    ];
+    const skipped = [...deferred.map((c) => ({ ...c, reason: 'Excluded from this repair' })), ...a.unpaired];
     const toggle = !tour && !done && a.links.length ? button('links', 'Review named copies', '', 'sm') : '';
     return panel(
       `<h3>${included} of ${a.links.length} named copies included</h3>
@@ -412,10 +409,7 @@
      <h3>Trust only matching clues</h3><p>Blanks give no evidence. Leave out any pair that might be wrong.</p>
      ${t.header
        .map(
-         (
-           k,
-           i,
-         ) => `<label class="mapping"><span>${esc(k)}<small>${esc(t.sample[i] || 'empty')}</small></span>
+         (k, i) => `<label class="mapping"><span>${esc(k)}<small>${esc(t.sample[i] || 'empty')}</small></span>
        <select data-mapping="${i}"><option value="">Ignore</option>
        ${options(u, u.header, k !== damaged && k !== supplied ? k : null)}</select></label>`,
        )
@@ -458,13 +452,21 @@
     });
   }
   function intentCard() {
-    if (!suggestion || (fixing && ws.history.length > 1) || tour) return '';
+    if (!suggestion || (fixing && ws.history.length > 1 && suggestion.request.kind !== 'quote') || tour)
+      return '';
     const s = suggestion,
       e = s.source;
     return panel(
-      `<div class="row between"><h2>Suggested correction</h2><span class="pill">Check the match</span></div>
+      `<div class="row between"><h2>${s.request.kind === 'quote' ? 'Trace the quote through your files' : 'Suggested correction'}</h2><span class="pill">Check the match</span></div>
     <div class="row between wrap"><span>${esc(e.path)} · ${esc(field(e))}</span>${comp(e.observed, s.after)}</div>
     <small>${esc(e.label)} · ${esc(e.actor)}${e.current ? '' : ' · Earlier version'}</small>
+    ${
+      s.request.kind === 'quote'
+        ? `<label class="intendedQuantity">Intended quantity
+      <input id="desired" type="number" inputmode="numeric" min="1" max="1000000" step="1" value="${s.request.quantity}">
+      <small>${query ? 'Check the correction before continuing.' : 'This was the earlier quantity. Change it if you meant something else.'}</small></label>`
+        : ''
+    }
     ${s.keep.map((c) => `<p>Keep ${esc(field(c))} in ${esc(c.path)} at ${value(c.value)}</p>`).join('')}
     ${s.unresolved.length ? hint('Couldn’t identify what to keep for “' + esc(s.unresolved.join('”, “')) + '”. Edit the description or choose fields yourself.') : ''}
     ${s.alternatives ? '<small>Other entries have similar values. Verify the selected source.</small>' : ''}
@@ -550,7 +552,123 @@
         )
       : '';
   }
+  function currency(q, cents) {
+    return (
+      esc(q.currency) +
+      (cents / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+    );
+  }
+  function quoteHold(q) {
+    if (!q.held.length) return '';
+    const held = q.held.filter((x) => x.status === 'uncertain');
+    const stable = q.held.length - held.length;
+    const rows = [...held, ...q.held.filter((x) => x.status !== 'uncertain')];
+    return `<details class="quoteHold"><summary class="row">${icon('right', 'chev')}<span>Left alone · ${held.length} uncertain${stable ? ' · ' + stable + ' unchanged' : ''}</span></summary>
+       <div class="stack">${rows
+         .map(
+           (c) => `<div><h3>${esc(c.path)} · ${esc(c.field)}</h3>
+       ${c.context ? '<p>' + esc(c.context) + '</p>' : ''}<small>${esc(c.why)}</small></div>`,
+         )
+         .join('')}</div></details>`;
+  }
+  function packingPanel(inv) {
+    if (!inv) return '';
+    const selected = inv.options[inv.selected];
+    return `<div class="quoteBasis stack tight">
+      <h3>${esc(inv.path)} · ${esc(inv.label)} comes from a formula</h3>
+      <p>${
+        selected
+          ? esc(selected.label) + ' changes from ' + selected.before + ' to ' + selected.after + '.'
+          : 'Each option changes one input. The worksheet will still calculate the quantity and the price.'
+      }</p>
+      <small>Keeping ${esc(inv.field)} = ${esc(inv.formula)} · ${count(inv.options.length, 'single-input option')}</small>
+      ${inv.options
+        .filter((s) => s.low !== s.high)
+        .map(
+          (s) =>
+            `<small>${esc(s.label)} can range from ${s.low} to ${s.high}. Choose the exact value you meant.</small>`,
+        )
+        .join('')}
+    </div>`;
+  }
+  function quotePanel(p) {
+    const q = p.quote,
+      current = q.saved.at(-1),
+      result = q.result;
+    const money = (n) => currency(q, n);
+    const terms = q.policy === 'rate' ? q.rateBps / 100 + '% off' : money(current.discount) + ' off';
+    const hasFee = q.saved.some((s) => s.fee);
+    const row = (tag, s, cls = '') =>
+      `<tr class="${cls}"><th scope="row">${tag}</th><td>${s.quantity}</td><td>${money(s.gross)}</td><td>${s.discount ? '−' + money(s.discount) : '—'}</td>${hasFee ? '<td>' + money(s.fee) + '</td>' : ''}<td>${money(s.total)}</td></tr>`;
+    const rows = q.saved
+      .map((s, i) => row(i === q.saved.length - 1 ? 'Today' : 'Copy ' + (i + 1), s))
+      .join('');
+    const compare = result
+      ? row('Proposed', result, 'proposed')
+      : Object.entries(q.possibilities)
+          .map(([k, s]) => row(k === 'fixed' ? 'Fixed' : q.rateBps / 100 + '%', s, 'possible'))
+          .join('');
+    return panel(
+      `<div class="pad stack">
+      <div class="row between wrap"><span class="pill">${q.saved.length} price stages</span>
+      <small>${q.included.length} local files · Nothing sent</small></div>
+      <div class="quoteResult"><div><small>Quantity</small><h2>${current.quantity} → ${q.quantity}</h2></div>
+      <div><small>${result ? 'Total with the discount' : 'Two possible totals'}</small>
+      <h2>${
+        result
+          ? money(result.total)
+          : Object.values(q.possibilities)
+              .map((s) => money(s.total))
+              .join(' or ')
+      }</h2></div></div>
+      <p>${
+        result
+          ? `${q.quantity} × ${money(result.unit)} each${result.discount ? ', with ' + terms : ''}${result.fee ? ', plus ' + money(result.fee) + ' in charges' : ''}.`
+          : `The discount came to ${money(current.discount)} on ${money(current.gross)}. Both deals fit the saved amounts. They give different totals for ${q.quantity}.`
+      }</p>
+      <div class="quoteTable" tabindex="0" role="region" aria-label="Saved prices and corrected totals">
+      <table><thead><tr><th>Version</th><th>Qty</th><th>Subtotal</th><th>Discount</th>${hasFee ? '<th>Fees</th>' : ''}<th>Total</th></tr></thead>
+      <tbody>${rows}</tbody><tfoot>${compare}</tfoot></table></div>
+      <small>${q.saved.some((v, i) => i && q.saved[i - 1].quantity === v.quantity && v.discount > q.saved[i - 1].discount) ? 'The discount increased while the quantity stayed the same. ' : ''}Matching edits suggest a link. Check that all the files belong to this order.</small>
+      ${packingPanel(q.inverse)}
+      ${q.onlyCurrent?.length ? '<small>Only today’s copies of ' + q.onlyCurrent.map(esc).join(' and ') + ' were available. See Evidence for the links.</small>' : ''}
+      ${(q.uncertain || []).map((x) => hint('Left undecided · ' + esc(x))).join('')}
+      ${quoteHold(q)}
+    </div>`,
+      'hero quote',
+    );
+  }
+  function quoteEvidence(p) {
+    const q = p.quote;
+    const names = {
+      quantity: 'Quantity',
+      unit: 'Unit price',
+      gross: 'Subtotal',
+      total: 'Total',
+      fee: 'Charge',
+      discount: 'Discount amount',
+      rate: 'Discount rate',
+    };
+    return `<div class="sections"><div class="pad stack">
+      <h3>What moved together</h3>
+      ${q.onlyCurrent?.map((name) => `<p>${esc(name)} · ${q.drafts.includes(name) ? 'The order reference, quantity, unit price, discount and total match. No earlier draft was supplied.' : 'The current worksheet calculates the subtotal and total from matching inputs. No earlier worksheet was supplied.'}</p>`).join('') || ''}
+      ${packingPanel(q.inverse)}
+      ${q.streams.map((s) => `<p>${esc(s.path)} · ${s.observations === 1 ? '1 copy' : s.observations + ' copies'} · ${count(s.stages, 'price stage')}</p>`).join('')}
+      <small>Copies are ordered within each file. A save that leaves the numbers unchanged does not add a price stage.</small>
+      <p>UNWIND compared the quantities and prices in the saved documents. A matching pattern can suggest a connection. It cannot prove who copied what.</p>
+      ${q.ranking.length ? `<h3>Why this question</h3><p>${q.inverse ? 'The quantity depends on which input you want to keep. ' : ''}First settle the order price. Then prefer the question that resolves the most price amounts, breaking ties by the largest price difference and then the number of values.</p>${q.ranking.map((a, i) => `<div><b>${i === 0 ? 'Asked · ' : ''}${esc(a.question)}</b><p>${count(a.moneyFields, 'price amount')} · ${currency(q, a.spreadCents)} largest difference · ${count(a.fields, 'value')} in all</p></div>`).join('')}` : ''}
+      </div>${q.links
+        .map(
+          (
+            x,
+          ) => `<div class="timeline">${icon('path')}<div class="stack tight"><h3>${esc(x.path)} · ${esc(x.spans.at(-1)[0])}</h3>
+        <small>${esc(names[x.role])} · ${q.included.includes(x.path) ? 'In this comparison' : 'Left out'}</small>
+        <p>${x.spans.map((span) => (span ? esc(span[3]) : '—')).join(' → ')}</p></div></div>`,
+        )
+        .join('')}</div>`;
+  }
   function hero(p, done) {
+    if (p.quote) return quotePanel(p);
     const r = p.roots[0];
     const primary = String(r.before).length + String(r.after).length > 14 ? 'long' : '';
     const routes = [];
@@ -603,6 +721,7 @@
       !c.formula &&
       page === 'review' &&
       !p.proposal &&
+      !p.quote &&
       !p.alignment &&
       p.request.kind !== 'reverse' &&
       !p.roots.some((r) => r.id === c.id) &&
@@ -617,6 +736,7 @@
     ];
     const nav = `<div class="tabset" aria-label="Preview sections">${keys.map(([k, t, n]) => `<button data-act="tab" data-val="${k}" aria-pressed="${tab === k}">${t}<b>${n}</b></button>`).join('')}</div>`;
     if (tab === 'reason') {
+      if (p.quote) return panel(nav + quoteEvidence(p), 'review');
       const inferred = Object.values(p.forced);
       const rows = p.steps
         .map((step) => {
@@ -673,7 +793,7 @@
     return panel(
       `<div class="row">${icon('external', 'warm')}<h2>Outside this recovery</h2></div>
     ${p.external.map((e) => `<div class="stack tight"><div class="row"><span class="pill alert">${esc(e.status || 'Check')}${e.simulated ? ' · Example' : ''}</span></div><h3>${esc(e.label)}</h3><p>${esc(e.next || 'Check this separately before taking any further action.')}</p></div>`).join('')}
-    <p>${p.external.length ? '' : 'No external actions were recorded. '}Sent messages, shared calendars and bookings stay as they are. UNWIND only changes local files.</p>`,
+    <p>${p.localMessages?.length ? 'Delivery status unknown for ' + p.localMessages.map(esc).join(', ') + '. This changes the local copy only. ' : ''}${p.external.length ? '' : 'No external actions were recorded. '}Sent messages, shared calendars and bookings stay as they are. UNWIND only changes local files.</p>`,
       'outside pad stack info',
     );
   }
@@ -852,7 +972,8 @@
       const q = p.question;
       body = `<div class="row between"><span class="pill">${q.worst === 1 ? 'One question' : q.worst ? 'Up to ' + count(q.worst, 'question') : 'Your choice'}</span>${previousAnswers.length ? button('answerBack', 'Back', '', 'link') : ''}</div>
       <h2>${esc(q.question)}</h2>
-      <p>${q.component ? 'These records remain linked · ' + esc(q.component.join(', ')) : count(p.alternatives.length, 'field') + ' could change. Review the possible results below.'}</p>
+      <p>${q.method === 'inverse' ? 'The total stays the same. Choose what to change in the workbook.' : p.quote ? count(q.fields, 'value') + (q.fields === 1 ? ' depends' : ' depend') + ' on this choice. ' + (q.spreadCents ? 'The largest price difference is ' + currency(p.quote, q.spreadCents) + '.' : '') : q.component ? 'These records remain linked · ' + esc(q.component.join(', ')) : count(p.alternatives.length, 'field') + ' could change. Review the possible results below.'}</p>
+      ${p.quote?.ranking.length > 1 ? button('tab', 'Why this question?', 'reason', 'link') : ''}
       ${gainPanel(p.alignment, q)}
       ${
         q.examples
@@ -863,11 +984,7 @@
               .slice(-5)
               .map(
                 (e) =>
-                  '<div class="row between">' +
-                  value(e.source) +
-                  icon('arrow') +
-                  value(e.target) +
-                  '</div>',
+                  '<div class="row between">' + value(e.source) + icon('arrow') + value(e.target) + '</div>',
               )
               .join('') +
             '</div></details>'
@@ -877,6 +994,12 @@
       ${p.flexible && (!tour || ws.kind === 'kits') ? button('options', 'I don’t know · explore alternatives', '', 'wide') : ''}
       ${q.component && !tour ? button('skipIdentity', 'I don’t know this person', '', 'link') : ''}
       ${p.alignment?.released && q.component ? button('partial', 'I’m unsure · preview just ' + count(p.alignment.released, 'row'), '', 'wide') : ''}
+      ${
+        q.key === 'quote.terms'
+          ? `<details class="quoteHold"><summary class="row">${icon('right', 'chev')}Unsure? Get the question to ask</summary>
+        <div><p class="copyable">For ${p.quote.quantity} at ${currency(p.quote, p.quote.saved.at(-1).unit)} each, did we agree on ${currency(p.quote, p.quote.saved.at(-1).discount)} off or ${p.quote.rateBps / 100}% off? That means ${currency(p.quote, p.quote.possibilities.fixed.total)} or ${currency(p.quote, p.quote.possibilities.rate.total)} in total.</p><small>Select the text to copy. Nothing is sent.</small></div></details>`
+          : ''
+      }
       <small>No files have changed.</small>`;
     } else if (p.blocked.length || p.errors.length) {
       body = `<h2>Check before continuing</h2>${p.errors.map((e) => `<p>${esc(e)}</p>`).join('')}${p.blocked.map((c, i) => `<div class="stack tight"><h3>${esc(c.path)} · ${esc(field(c))}</h3><p>${esc(c.why)}</p>${button('resolveValue', 'Review value', i, 'wide')}</div>`).join('')}`;
@@ -1026,11 +1149,14 @@
           : p.request.kind === 'reverse'
             ? 'Reverse a recovery'
             : 'Recovery preview';
-    const top = tour
-      ? button('example', icon('undo') + 'Reset example', '', 'sm')
-      : done
-        ? button('receipts', icon('left') + 'Recoveries', '', 'sm')
-        : button('search', icon('left') + 'Choose another change', '', 'sm');
+    const top =
+      !tour && !done && p.quote && ws.kind !== 'home'
+        ? button('connect', icon('plus') + 'Try my files', '', 'sm')
+        : tour
+          ? button('example', icon('undo') + 'Reset example', '', 'sm')
+          : done
+            ? button('receipts', icon('left') + 'Recoveries', '', 'sm')
+            : button('search', icon('left') + 'Choose another change', '', 'sm');
     return (
       title(
         h,
@@ -1099,7 +1225,7 @@
     return (
       title('How UNWIND works', 'You choose what to record and which files to change.') +
       panel(
-        `<div class="pad"><h2>Start with a work folder</h2><p>Choose a small, local folder with the files you care about. Add an earlier copy to compare two points in time, or save moments before and after a task. With no earlier copy, use Current values to enter the correction yourself.</p></div>
+        `<div class="pad"><h2>Start with a work folder</h2><p>Choose a small, local folder with the files you care about. Select earlier versions in order, or save moments before and after a task. For a quote, try “I typed 42 instead of 24. Keep the discount.” With no earlier copy, use Current values to enter the correction yourself.</p></div>
     <div class="pad"><h2>A column was sorted on its own</h2><p>Use two CSV files in the same folder. Choose the roster’s stable identifier and the column that got mixed up. A second list must contain all the possible values. Pair trusted clues, such as Route in one list and Run in the other. Select only evidence you trust. You can repair a safe subset without guessing a missing identity.</p></div>
     <div class="pad"><h2>When you don’t know an answer</h2><p>If another recorded numeric input could affect the same result, you can test a small increase. Set a limit for a result that matters. UNWIND compares the possible edits for every allowed choice. You decide whether to make an adjustment or leave things alone.</p></div>
     <div class="pad"><h2>Check the links</h2><p>Search uses the words, numbers, file names and labels in your saved history. A connected assistant can record how it calculated a value. We check those steps against the saved results. Ordinary files don’t say who copied what, so we ask about possible matches. Missing or unrecorded effects may remain.</p></div>
@@ -1230,6 +1356,11 @@
     }
     const res = await rpc('find', { query: q });
     repairs = res.repairs || [];
+    if (['quote', 'packing'].includes(ws.kind) && res.suggestion) {
+      query = q;
+      matches = res.matches;
+      return showPlan(res.suggestion.request);
+    }
     if (['roster', 'passes'].includes(ws.kind) && repairs.length) {
       query = q;
       matches = [];
@@ -1264,6 +1395,13 @@
       paint();
       return;
     }
+    if (example && ws.firstLook && !ws.receipts.length) {
+      query = demoPrompts[ws.kind];
+      plan = ws.firstLook;
+      page = 'review';
+      paint();
+      return;
+    }
     if (example && demoPrompts[ws.kind] && (!ws.receipts.length || ws.offer)) return sample();
     if (ws.receipts.length) {
       page = 'receipts';
@@ -1284,10 +1422,14 @@
     dialog(
       'Add a local folder',
       `<div class="stack"><p>Choose the folder with today’s documents. UNWIND will save private copies of supported files at the top level. It won’t follow links, open accounts or edit anything during setup.</p>
+    <p>If your saved copies sit together, use matching names such as Quote v1, Quote v2 and Quote. UNWIND treats the unnumbered file as current.</p>
     <p>History includes full readable files and stays on this Mac until you remove it. Choose a small folder outside cloud sync.</p>
     <label class="inline"><input id="protect" type="checkbox" checked>Protect this history with a password</label>
     <small>Use a new password you can keep. There is no password reset. Your original documents and any exported evidence keep their usual protection.</small>
-    <label class="inline"><input id="earlier" type="checkbox">I also have an earlier copy of this folder</label>
+    <label class="inline"><input id="earlier" type="checkbox">I have earlier versions in separate folders</label>
+    <label id="copyCount" hidden>How many earlier folders?
+      <input id="copies" type="number" value="1" min="1" max="24" step="1">
+      <small>Choose today’s folder first, then the others from oldest to newest. Use matching filenames. For a negotiated quote, include a copy before the mistake and one before the discount.</small></label>
     <label class="inline"><input id="gitHistory" type="checkbox">Read up to 30 local Git revisions of these files</label></div>`,
       button('choose', 'Choose folder…', '', 'primary'),
     );
@@ -1314,6 +1456,9 @@
     dialog(
       'Review every change',
       `<div class="stack">${fileScope()}</div><div class="stack spread">${rows}</div>
+    ${plan.localMessages?.length ? hint('Confirm that these are your local draft copies. Delivery status is unknown for ' + plan.localMessages.map(esc).join(', ') + '. An earlier delivery cannot be changed.') : ''}
+    ${plan.quote?.inverse ? packingPanel(plan.quote.inverse) : ''}
+    ${plan.quote ? hint('Checked ' + plan.quote.saved.length + ' price stages. Proposed total ' + currency(plan.quote, plan.quote.result.total) + '. No email will be sent.') + quoteHold(plan.quote) : ''}
     ${plan.alignment ? hint('Using ' + esc(plan.alignment.index) + ' as the source of ' + esc(plan.alignment.column) + ' values. Clues · ' + mappingText(plan.alignment) + '. ' + (plan.alignment.partial ? 'Partial repair. Unresolved rows remain. ' : '') + (plan.alignment.deferred.length + plan.alignment.unpaired.length) + ' mentions left for review.') : ''}
     ${
       plan.proposal?.rows.some((x) => !x.deferred && x.status === 'link')
@@ -1335,7 +1480,7 @@
   async function act(key, v = '') {
     switch (key) {
       case 'start':
-        return activate(await rpc('start'));
+        return activate(await rpc('start', { firstLook: true }));
       case 'menu':
         $('.shell').classList.toggle('expanded');
         if ($('.shell').classList.contains('expanded')) $('#dismissMenu').focus();
@@ -1354,9 +1499,13 @@
       case 'choose': {
         const compare = $('#earlier').checked,
           git = $('#gitHistory').checked,
-          protect = $('#protect').checked;
+          protect = $('#protect').checked,
+          copies = compare ? Number($('#copies').value) : 0;
+        if (compare && (!Number.isInteger(copies) || copies < 1 || copies > 24)) {
+          return say('Enter a whole number from 1 to 24.');
+        }
         close();
-        const next = await rpc('connect', { compare, git, protect });
+        const next = await rpc('connect', { compare, git, protect, copies });
         if (next) await activate(next);
         return;
       }
@@ -1366,7 +1515,7 @@
           const other = await rpc('state', { workspace: found.id });
           if ((!other.receipts.length || other.offer) && !other.pending) return activate(other);
         }
-        return activate(await rpc('demo', { example: v }));
+        return activate(await rpc('demo', { example: v, firstLook: true }));
       }
       case 'example':
         return sample();
@@ -1444,6 +1593,18 @@
       case 'useColumns':
         return applyMapping();
       case 'suggest':
+        if (suggestion.request.kind === 'quote') {
+          const quantity = Number($('#desired').value);
+          if (
+            !Number.isSafeInteger(quantity) ||
+            quantity <= 0 ||
+            quantity > 1000000 ||
+            quantity === suggestion.request.wrong
+          ) {
+            return say('Enter a different positive whole quantity.');
+          }
+          return showPlan({ ...suggestion.request, quantity });
+        }
         return showPlan(suggestion.request);
       case 'correctPast':
         return changeValue(plan.roots[0], 'correct');
@@ -1708,6 +1869,7 @@
   document.addEventListener('change', (e) => {
     if (e.target.id === 'gitHistory' && e.target.checked) $('#earlier').checked = false;
     if (e.target.id === 'earlier' && e.target.checked) $('#gitHistory').checked = false;
+    if (['earlier', 'gitHistory'].includes(e.target.id)) $('#copyCount').hidden = !$('#earlier').checked;
     if (e.target.id === 'watch') {
       watching = e.target.checked;
       paint(true);

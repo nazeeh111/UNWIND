@@ -86,6 +86,7 @@ func checkInterface(_ host: App) {
       try await click("[data-act=apply]", "[data-act=reverse]")
       try await click("[data-act=history]", "[data-act=moment]")
       try await snap("history", 1280, 860)
+      try await click("[data-act=demo][data-val=dinner]", "[data-act=answer]")
       try await click("[data-act=search]", "#query")
       _ = try await js(
         "document.querySelector('#query').value='guest count birthday';document.querySelector('#searchForm').requestSubmit();'submitted'"

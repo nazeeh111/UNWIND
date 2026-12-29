@@ -50,7 +50,12 @@ def run(args=None):
     p = scoped("init", "save a first copy or compare an earlier folder with today's files")
     p.add_argument("folder")
     hist = p.add_mutually_exclusive_group()
-    hist.add_argument("--earlier")
+    hist.add_argument(
+        "--earlier",
+        action="append",
+        metavar="DIR",
+        help="matching earlier files in a separate folder, repeat oldest first",
+    )
     hist.add_argument("--replicas", help="import a matching action packet")
     hist.add_argument(
         "--git",
@@ -80,6 +85,12 @@ def run(args=None):
     scoped("verify", "check journal entries, stored content and the current folder")
     p = scoped("describe", "resolve an ordinary-language correction and keep clauses")
     p.add_argument("description")
+    p = scoped("quote", "compare saved quote, workbook and draft revisions")
+    p.add_argument("description")
+    p.add_argument(
+        "--answers", default="{}", help="one displayed question key and zero-based option index as JSON"
+    )
+    p.add_argument("--detail", action="store_true")
     p = scoped("find", "find likely changes from a description")
     p.add_argument("query", nargs="?", default="")
     p.add_argument(
@@ -184,9 +195,18 @@ def run(args=None):
             with Journal(ns.history, ns.folder, create=True, secret=secret) as j:
                 import_history(j, records)
                 return state(j)
+        if ns.earlier:
+            from .revisions import import_copies, read_copies
+
+            folder = Folder(ns.folder)
+            try:
+                copies = read_copies(folder, ns.earlier, ns.history)
+            finally:
+                os.close(folder.fd)
+            with Journal(ns.history, ns.folder, create=True, secret=secret) as j:
+                import_copies(j, copies)
+                return state(j)
         with Journal(ns.history, ns.folder, create=True, secret=secret) as j:
-            if ns.earlier:
-                j.capture("Before", "Imported", source=ns.earlier)
             j.capture("Today's files")
             return state(j)
     with Journal(ns.history, secret=secret) as j:
@@ -206,6 +226,11 @@ def run(args=None):
                 for e in j.heads().values()
                 if e["observed"] is not None
             ]
+        if c == "quote":
+            from .intent import quote_request
+
+            request = quote_request(j, ns.description)["request"]
+            return preview(j, request, json.loads(ns.answers), ns.detail)
         if c == "describe":
             from .intent import suggest
 

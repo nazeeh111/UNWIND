@@ -1357,3 +1357,95 @@ dialog label,
 .reference input {
   flex-shrink: 0;
 }
+
+.quoteResult {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.quoteResult h2 {
+  font-size: clamp(20px, 2vw, 28px);
+  letter-spacing: -0.03em;
+  line-height: 1.25;
+  margin-top: 4px;
+}
+.quoteResult > div:last-child h2 {
+  color: var(--positive);
+}
+.quoteTable {
+  overflow: auto;
+  max-height: 290px;
+  border-block: 1px solid var(--line);
+}
+.quoteTable table {
+  border-spacing: 0;
+  width: 100%;
+  text-align: right;
+  white-space: nowrap;
+}
+.quoteTable th,
+.quoteTable td {
+  padding: 10px 8px;
+  font-size: 13px;
+}
+.quoteTable th:first-child {
+  text-align: left;
+}
+.quoteTable thead th {
+  position: sticky;
+  top: 0;
+  color: var(--soft);
+  font-size: 12px;
+  background: var(--panel);
+}
+.quoteTable tbody th {
+  font-weight: 450;
+}
+.quoteTable tbody tr > * {
+  border-top: 1px solid var(--rule);
+}
+.quoteTable tfoot tr {
+  background: var(--raised);
+}
+.quoteTable .proposed {
+  color: var(--positive);
+  background: #edf7f0;
+}
+.quoteTable tfoot td:last-child {
+  font-weight: 650;
+}
+.quoteHold {
+  border-top: 1px solid var(--rule);
+  padding-top: 12px;
+}
+.quoteHold > summary {
+  color: var(--warm);
+  font-weight: 550;
+}
+.quoteHold > div {
+  padding-top: 14px;
+}
+.quoteHold p {
+  overflow-wrap: anywhere;
+}
+#copyCount[hidden] {
+  display: none;
+}
+
+.intendedQuantity input {
+  width: 140px;
+  margin-bottom: 6px;
+}
+.copyable {
+  user-select: text;
+  -webkit-user-select: text;
+  cursor: text;
+}
+
+.quoteBasis {
+  border-inline-start: 3px solid var(--blue);
+  padding: 8px 12px;
+  background: var(--paper);
+}

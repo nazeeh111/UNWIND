@@ -14,26 +14,26 @@ python3 -B scripts/proofs.py .work/evidence-run
 python3 -IB verify_receipt.py .work/evidence-run/seating.receipt.json
 ```
 
-Open `dist/UNWIND Preview.html` locally. The volunteer list should show eight records and one question about Eli. The checker should report 15 field changes in six files for the two-model case. The generated packet contains eight fictional receipts and a standalone reader. Use a fresh evidence destination each time.
+Open `dist/UNWIND Preview.html` locally. The initial Studio quote should offer totals of $297 and $324. In Print studio, check the two packing options. The volunteer list should show eight records and one question about Eli. The checker should report 15 field changes in six files for the two-model case. The generated packet contains ten fictional receipts and a standalone reader. Use a fresh evidence destination each time.
 
 The suite skips the optional Mac protection tests until the native library exists. The build below supplies it. `-B` suppresses bytecode files. `-I` also isolates the checker from the project import path. The checker never opens a file mentioned inside a receipt.
 
 ## First-use checks
 
-The [command guide](protocol.md) walks through one full correction. [Safety notes](safety.md) cover scope, readable exports, recovery after interruption and when to stop. The examples can also be generated separately with `python3 -B -m unwind demo NEW_DIRECTORY --example NAME`. Available names are `dinner`, `moving`, `seating`, `harbor`, `roster`, `passes`, `kits` and `late`.
+The [command guide](protocol.md) walks through one full correction. [Safety notes](safety.md) cover scope, readable exports, recovery after interruption and when to stop. The examples can also be generated separately with `python3 -B -m unwind demo NEW_DIRECTORY --example NAME`. Available names are `quote`, `packing`, `dinner`, `moving`, `seating`, `harbor`, `roster`, `passes`, `kits` and `late`.
 
 A supported Python installation can build a wheel offline with a compatible uv release. A separate environment tests that the examples and data travel with the package. The wheel includes the CLI and Python engine. The independent verifier and native Mac library are distributed separately in the source project and Mac build, respectively.
 
 ```sh
 uv build --offline --wheel --out-dir .work/wheels
 python3 -m venv .work/clean
-.work/clean/bin/python -m pip install --no-index --no-deps .work/wheels/unwind_recovery-0.1.0-py3-none-any.whl
+.work/clean/bin/python -m pip install --no-index --no-deps .work/wheels/unwind_recovery-0.2.0-py3-none-any.whl
 .work/clean/bin/unwind --version
 ```
 
 ## Mac build
 
-The reference environment uses Apple silicon, Xcode with Swift and the python.org CPython 3.14 framework. The bundle builder checks the interpreter, copies the standard library and required extension modules, links a private executable, includes the Python license, signs locally and verifies the resulting tree. It includes no model weights. The desktop build targets macOS 14 or newer. Compatibility with every earlier hardware and OS combination above that target is untested.
+The reference environment uses Apple silicon, Xcode with Swift and the python.org CPython 3.14 framework. The bundle builder checks the interpreter, bundles standard-library source and checked-hash bytecode with the required extension modules, links a private executable, includes the Python license, signs locally and verifies the resulting tree. It includes no model weights. The desktop build targets macOS 14 or newer. Compatibility with every earlier hardware and OS combination above that target is untested.
 
 ```sh
 make app
@@ -97,6 +97,21 @@ python3 -B research/agent_roundtrip.py --bundle
 ```
 
 The Git test creates a new, disposable local repository with hook and global configuration disabled. The formula test deliberately strips saved results before asking a second engine to recalculate. The assistant test talks to a real subprocess over standard input and output.
+
+## First use with quotes
+
+The pure-Python reference checks are `python3 -B research/quote_oracle.py` and `python3 -B research/inverse_oracle.py`. They compare supported revision positions, one-question scores and inverse input ranges against direct enumeration. The tests in `tests/test_quotes.py` and `tests/test_inverse.py` use actual files. They include mismatched primary prices, partial drafts, stale answers and independently changed values that happened to move together.
+
+For separately authored Word, workbook and draft exercises, use an environment with python-docx 1.2.0, openpyxl 3.1.5 and XlsxWriter 3.2.9. The transfer check also uses headless LibreOffice via `soffice`. With LibreOffice absent, `--no-office` skips that readback and does not replace the full report. These libraries are for authoring and testing. The distributed engine needs none of them.
+
+```sh
+python3 -B research/try_quotes.py ".work/Try these files"
+python3 -B research/quote_roundtrip.py
+python3 -B research/quote_transfer.py
+python3 -B research/quote_twins.py
+```
+
+Open `Start here.txt` in the generated folder. It contains three exercises. Each folder already includes the numbered earlier versions. No history has been prepared. For an example using only the runtime, `python3 -B -m unwind demo NEW_DIRECTORY --example packing` creates the workbook, quote and draft along with a journal of the saved files. See [the first-use guide](quotes.md).
 
 ## Local model observations
 

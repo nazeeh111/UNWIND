@@ -5,11 +5,13 @@ from __future__ import annotations
 import os
 import platform
 import plistlib
+import py_compile
 import shutil
 import struct
 import subprocess
 import sys
 import sysconfig
+import tempfile
 import zipfile
 from pathlib import Path
 
@@ -72,6 +74,43 @@ def binary(src, dest):
     sign(dest)
 
 
+def standard_library(destination):
+    """Avoid compiling hundreds of modules in every private child process.
+
+    Include inspectable sources and matching checked-hash bytecode. Use relative
+    paths in tracebacks. A failed build cannot leave a partial import archive.
+    """
+    exclude = set(
+        "site-packages __pycache__ test tests idlelib turtle turtledemo tkinter ensurepip venv lib2to3 _pyrepl pydoc_data unittest".split()
+    )
+    with tempfile.NamedTemporaryFile(dir=WORK, suffix=".pyc") as scratch:
+        with tempfile.NamedTemporaryFile(dir=WORK, delete=False, suffix=".zip") as staged:
+            archive = Path(staged.name)
+        try:
+            with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_STORED) as z:
+                for current, dirs, files in os.walk(STDLIB):
+                    dirs[:] = sorted(set(dirs) - exclude)
+                    for filename in sorted(files):
+                        if not filename.endswith(".py"):
+                            continue
+                        src = Path(current) / filename
+                        member = src.relative_to(STDLIB).as_posix()
+                        py_compile.compile(
+                            str(src),
+                            cfile=scratch.name,
+                            dfile="stdlib/" + member,
+                            doraise=True,
+                            optimize=0,
+                            invalidation_mode=py_compile.PycInvalidationMode.CHECKED_HASH,
+                        )
+                        z.write(src, member)
+                        z.write(scratch.name, member + "c")
+            archive.chmod(0o644)
+            archive.replace(destination)
+        finally:
+            archive.unlink(missing_ok=True)
+
+
 def package():
     if not (FV / "Python").is_file() or sys.version_info[:2] != (3, 14):
         raise SystemExit("Build with python.org Python 3.14 on macOS.")
@@ -103,8 +142,8 @@ def package():
         "CFBundleName": "UNWIND",
         "CFBundleIdentifier": "org.unwind.local.qa" if qa else "org.unwind.local",
         "CFBundlePackageType": "APPL",
-        "CFBundleVersion": "1",
-        "CFBundleShortVersionString": "0.1.0",
+        "CFBundleVersion": "2",
+        "CFBundleShortVersionString": "0.2.0",
         "LSMinimumSystemVersion": "14.0",
         "CFBundleIconFile": "UNWIND.icns",
         "NSHighResolutionCapable": True,
@@ -112,17 +151,7 @@ def package():
         "NSHumanReadableCopyright": "UNWIND · local preview",
     }
     (CONTENTS / "Info.plist").write_bytes(plistlib.dumps(info))
-    if not (RES / "stdlib.zip").exists():
-        with zipfile.ZipFile(RES / "stdlib.zip", "w", compression=zipfile.ZIP_STORED) as z:
-            exclude = set(
-                "site-packages __pycache__ test tests idlelib turtle turtledemo tkinter ensurepip venv lib2to3 _pyrepl pydoc_data unittest".split()
-            )
-            for current, dirs, files in os.walk(STDLIB):
-                dirs[:] = sorted(set(dirs) - exclude)
-                for filename in sorted(files):
-                    if filename.endswith(".py"):
-                        path = Path(current) / filename
-                        z.write(path, path.relative_to(STDLIB))
+    standard_library(RES / "stdlib.zip")
     binary(FV / "Python", FRAME / "libpython.dylib")
     for mod in MODULES:
         for path in NATIVE.glob(mod + ".*.so"):

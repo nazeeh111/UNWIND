@@ -182,7 +182,12 @@ def compile_request(journal, request):
         )
         require(not e.get("formula"), "Choose the input instead of the formula result.")
         if kind == "fix":
-            value = typed(e["observed"], item["value"])
+            if e.get("sheetNumber"):
+                from .sheets import number
+
+                value = number(item["value"])
+            else:
+                value = typed(e["observed"], item["value"])
         else:
             prior = by_id.get(e.get("previous"))
             require(
@@ -427,6 +432,10 @@ def make_plan(journal, request, answers=None):
     require(not journal.pending, "Resolve the interrupted repair before previewing.")
     answers = answers or {}
     docs = journal.verify_current()
+    if request.get("kind") == "quote":
+        from .quotation import build
+
+        return build(journal, request, answers, docs, make_plan)
     if request.get("kind") == "align":
         from .alignment import build
 
@@ -639,6 +648,16 @@ def make_plan(journal, request, answers=None):
         ],
         "proof": {"model": data, "interventions": interventions, "projection": result},
     }
+    if request.get("kind") == "reverse":
+        original = next(r for r in journal.snapshots if r.get("id") == request["id"])
+        plan["reversal"] = {
+            "id": original["id"],
+            "digest": seal(original),
+            "direct": journal.head == seal(original),
+        }
+    local_messages = sorted(name for name in replacements if docs[name].local_message)
+    if local_messages:
+        plan["localMessages"] = local_messages
     if proposal:
         plan["proposal"] = proposal
         for item in plan["changes"] + plan["steps"]:
@@ -691,7 +710,16 @@ def receipt(journal, repair, include_bytes=False):
     )
     result = {"schema": "unwind.receipt/1", "prepare": prep, "commit": done, "digest": seal(done)}
     if include_bytes:
+        if prep["plan"].get("reversal"):
+            previous = prep["plan"]["reversal"]["id"]
+            # Include exactly one preceding transaction, even for reversal of a reversal.
+            result["sourceRecovery"] = {
+                phase: next(r for r in journal.log if r.get("id") == previous and r["kind"] == phase)
+                for phase in ("prepare", "commit")
+            }
         hashes = {prep[key][n] for key in ["before", "after"] for n in prep["stages"]}
+        for row in prep["plan"].get("quote", {}).get("sources", []):
+            hashes.update(row["files"].values())
         for witness in prep["plan"].get("proposal", {}).get("sources", []):
             hashes.add(witness["originalHash"])
             if witness["currentHash"]:

@@ -1,6 +1,6 @@
 // Exercise the real DOM event handlers against the production pipe. No network.
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -49,6 +49,7 @@ function rpc(packet) {
 let canceled = false,
   target = null,
   nextFolder = null,
+  earlier = [],
   supplied = [];
 const bridge = {
   postMessage: async (packet) => {
@@ -58,6 +59,10 @@ const bridge = {
       if (packet.protect) packet._vault = 'This is a fictional QA password';
       assert(nextFolder);
       packet.root = nextFolder;
+      if (packet.compare) {
+        assert.equal(packet.copies, earlier.length);
+        packet.earlier = earlier;
+      }
     }
     if (packet.cmd === 'apply') {
       assert(packet.approval?.length === 64);
@@ -158,10 +163,7 @@ async function render(readOnly = false) {
     const item = scope.querySelector(
       '[data-act="' + key + '"]' + (val === undefined ? '' : '[data-val="' + val + '"]'),
     );
-    assert(
-      item && !item.hasAttribute('disabled'),
-      key + ' ' + val + ' unavailable. ' + text().slice(0, 480),
-    );
+    assert(item && !item.hasAttribute('disabled'), key + ' ' + val + ' unavailable. ' + text().slice(0, 480));
     item.click();
     await settle(allowError);
   }
@@ -174,7 +176,30 @@ async function render(readOnly = false) {
   }
   try {
     await settle();
+    assert.match(text(), /How was the discount agreed/);
+    assert.match(text(), /297\.00/);
+    assert.match(text(), /324\.00/);
+    assert(!$('[data-act=reviewAll]'));
+    await click('answer', 1);
+    assert.match(text(), /Ready to review/);
+    assert.match(text(), /24 enamel mugs/);
+    assert.match(text(), /Dock 42/);
+    await click('tab', 'reason');
+    assert.match(text(), /What moved together/);
+    await click('answerBack');
+    await click('answer', 0);
+    assert.match(text(), /297\.00/);
     if (readOnly) {
+      await click('space', 'packing');
+      assert.match(text(), /How should the order reach 72 art prints/);
+      assert.match(text(), /Tubes 6 · Prints per tube 12/);
+      assert.match(text(), /Tubes 8 · Prints per tube 9/);
+      await click('answer', 1);
+      assert.match(text(), /Prints per tube changes from 12 to 9/);
+      assert.match(text(), /72 art prints at \$20 each come to \$1152/);
+      assert.match(text(), /Studio 96/);
+      assert.equal($$('.file').length, 3);
+      await click('space', 'roster');
       assert.match(text(), /Which email belongs to Eli Glass/);
       assert.equal($$('.pairrow').length, 8);
       await click('partial');
@@ -217,6 +242,21 @@ async function render(readOnly = false) {
       await click('space', 'moving');
       assert.match(text(), /Van reservation/);
       await click('space', 'dinner');
+    } else {
+      const source = folderHash(target);
+      await click('reviewAll');
+      await click('apply');
+      assert.match(text(), /Recovery recorded/);
+      assert.match(
+        fs.readFileSync(path.join(target, 'Reply.eml'), 'utf8'),
+        /24 enamel mugs for a total of \$297\.00\. Collect from Dock 42/,
+      );
+      await click('reverse');
+      await click('reviewAll');
+      await click('apply');
+      assert.deepEqual(folderHash(target), source);
+      log('App — saved quote versions, both deals, preserved coincidence and byte-exact reversal');
+      await click('demo', 'dinner');
     }
     assert.match(text(), /11 vases/);
     assert.match(text(), /Text to Jo/);
@@ -247,7 +287,7 @@ async function render(readOnly = false) {
       await click('close');
       await click('search');
       assert.match(text(), /11 vases/);
-      log('Tour — CSP hashes, eight cases, partial and complete matching');
+      log('Tour — CSP hashes, ten cases, price ambiguity, inverse quantity, partial and complete matching');
       return;
     }
     await click('correctPast');
@@ -462,6 +502,48 @@ async function render(readOnly = false) {
     assert.match(text(), /Verified receipt/);
     assert.match(fs.readFileSync(path.join(target, 'List.csv'), 'utf8'), /b@example.test,T,Asha,1/);
     log('App — mapped differently named columns in reordered exports');
+    const untracked = path.join(work, 'Before install');
+    fs.mkdirSync(untracked);
+    execFileSync('python3', [
+      '-B',
+      '-c',
+      [
+        'from tests.test_quotes import install',
+        'from pathlib import Path',
+        'import sys',
+        'install(Path(sys.argv[1]), [(0,0,0),(1,1,1),(2,2,2)])',
+      ].join('\n'),
+      untracked,
+    ]);
+    earlier = ['revision-0', 'revision-1'].map((name) => path.join(untracked, name));
+    nextFolder = path.join(untracked, 'revision-2');
+    const saved = [...earlier, nextFolder].map(folderHash);
+    await click('connect');
+    $('#protect').checked = false;
+    $('#earlier').checked = true;
+    $('#earlier').dispatchEvent(new document.defaultView.Event('change', { bubbles: true }));
+    $('#copies').value = '2';
+    await click('choose');
+    assert.match(text(), /Trace the quote/);
+    assert.equal($('#desired').value, '16');
+    $('#desired').value = '20';
+    await click('suggest');
+    assert.match(text(), /How was the discount agreed/);
+    assert.match(text(), /216\.00/);
+    assert.deepEqual([...earlier, nextFolder].map(folderHash), saved);
+    await click('answer', 1);
+    await click('reviewAll');
+    await click('apply');
+    assert.match(
+      fs.readFileSync(path.join(target, 'Proposal.eml'), 'utf8'),
+      /Your 20 posters come to \$216\.00. Collect in room 60/,
+    );
+    assert.deepEqual(earlier.map(folderHash), saved.slice(0, 2));
+    await click('reverse');
+    await click('reviewAll');
+    await click('apply');
+    assert.deepEqual([...earlier, nextFolder].map(folderHash), saved);
+    log('App — first launch on three ordinary revisions, new target, approval, exact reversal');
   } finally {
     for (const id of timeouts) clearTimeout(id);
   }

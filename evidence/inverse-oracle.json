@@ -1,0 +1,14 @@
+{
+  "seed": 12617,
+  "cases": 1600,
+  "domain": [
+    1,
+    120
+  ],
+  "substitutions": 384000,
+  "no_solution": 862,
+  "multiple_editable_inputs": 296,
+  "nontrivial_intervals": 72,
+  "nearest_edits": 1034,
+  "mismatches": 0
+}

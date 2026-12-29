@@ -21,6 +21,7 @@ import sys
 import xml.etree.ElementTree as ET
 import zipfile
 from collections import defaultdict
+from fractions import Fraction
 from pathlib import Path
 
 UNKNOWN = object()
@@ -83,6 +84,28 @@ def transplant(before, after, corrected):
     return left + corrected + right
 
 
+def exact(v):
+    check(type(v) in (int, str) and re.fullmatch(r"-?\d{1,15}(?:\.\d{1,8})?", str(v)), "bad decimal")
+    return Fraction(v)
+
+
+def nearest_cent(x):
+    units, remainder = divmod(abs(x.numerator) * 100, x.denominator)
+    return Fraction((units + (2 * remainder >= x.denominator)) * (-1 if x < 0 else 1), 100)
+
+
+def decimal_value(x):
+    check(abs(x) < 10**15, "number out of bounds")
+    if x.denominator == 1:
+        return int(x)
+    scaled = abs(x) * (10**8)
+    check(scaled.denominator == 1, "too many decimal places")
+    units, fraction = divmod(int(scaled), 10**8)
+    s = ("-" if x < 0 else "") + f"{units}.{fraction:08d}".rstrip("0")
+    check(len(s.lstrip("-0.").replace(".", "")) <= 15, "too many significant digits")
+    return s
+
+
 def interpret(expr, reads, choices):
     if not isinstance(expr, dict):
         check(type(expr) in (int, bool, str, type(None)) and bounded(expr) is not UNKNOWN, "bad scalar")
@@ -112,6 +135,16 @@ def interpret(expr, reads, choices):
         return recorded if same(x, observed) else UNKNOWN
     if name == "splice":
         return bounded(transplant(*fields))
+    if name in ("sheetAdd", "sheetMultiply", "sheetRound", "sheetDivide"):
+        try:
+            x, y = map(exact, fields)
+            if name == "sheetDivide":
+                return decimal_value(x / y) if y != 0 else UNKNOWN
+            if name == "sheetRound":
+                return decimal_value(nearest_cent(x)) if y == 2 else UNKNOWN
+            return decimal_value(x + y if name == "sheetAdd" else x * y)
+        except ValueError:
+            return UNKNOWN
     if name in ("times", "plus", "atleast", "ceildiv"):
         x, y = fields
         if type(x) is not int or type(y) is not int:
@@ -246,12 +279,14 @@ def replay(model, interventions, answers):
     return valid, changes, heads, post, real, affected_map, effects, forced
 
 
-def sheet_values(root, ns):
-    """Read direct integers, then repeatedly evaluate formulas with known inputs."""
+def sheet_values(root, ns, overrides=None, subset=None, focus=None):
+    """Evaluate the worksheet independently with rational numbers."""
     values = {}
     pending = {}
     for cell in root.iter(ns + "c"):
         name = cell.attrib.get("r", "")
+        if subset is not None and name not in subset:
+            continue
         f = cell.find(ns + "f")
         v = cell.find(ns + "v")
         if f is not None:
@@ -264,15 +299,15 @@ def sheet_values(root, ns):
             v is not None
             and cell.get("t", "n") == "n"
             and v.text
-            and re.fullmatch(r"-?\d{1,15}", v.text)
+            and re.fullmatch(r"-?\d{1,15}(?:\.\d{1,8})?", v.text)
         ):
             check(name not in values, "duplicate number")
-            values[name] = int(v.text)
+            values[name] = exact(overrides[name] if overrides and name in overrides else v.text)
 
     def atom(token):
         token = token.strip()
-        if re.fullmatch(r"[0-9]{1,15}", token):
-            return int(token)
+        if re.fullmatch(r"[0-9]{1,15}(?:\.[0-9]{1,4})?", token):
+            return exact(token)
         check(re.fullmatch(r"[A-Z]{1,3}[1-9]\d{0,6}", token), "unsupported cell address")
         return values[token]
 
@@ -281,26 +316,34 @@ def sheet_values(root, ns):
         rounding = re.fullmatch(r"ROUNDUP\(\s*([A-Z]+[0-9]+)\s*/\s*(\d+)\s*,\s*0\s*\)", s)
         if rounding:
             n, k = atom(rounding[1]), int(rounding[2])
-            check(k > 0, "bad divisor")
-            whole, remainder = divmod(abs(n), k)
-            return (whole + bool(remainder)) * (-1 if n < 0 else 1)
+            check(k > 0 and n.denominator == 1, "bad divisor or operand")
+            whole, remainder = divmod(abs(int(n)), k)
+            return Fraction((whole + bool(remainder)) * (-1 if n < 0 else 1))
         series = re.fullmatch(r"SUM\(\s*([A-Z]+)(\d+)\s*:\s*([A-Z]+)(\d+)\s*\)", s)
         if series:
             low, high = int(series[2]), int(series[4])
             check(series[1] == series[3] and 0 <= high - low < 128, "unsupported range")
             return sum(atom(series[1] + str(i)) for i in range(low, high + 1))
-        # Evaluate by closing the pending multiplicative term on + or -.
-        parts = re.split(r"([*+-])", s)
-        total = 0
-        partial = atom(parts[0])
-        for i in range(1, len(parts), 2):
-            n = atom(parts[i + 1])
-            if parts[i] == "*":
-                partial *= n
-            else:
-                total += partial
-                partial = n if parts[i] == "+" else -n
-        return total + partial
+        money = re.fullmatch(r"ROUND\((.+),\s*2\s*\)", s)
+        if money:
+            return nearest_cent(formula(money[1]))
+        # Divide at the rightmost operator of the lowest precedence outside parentheses.
+        for ops in ("+-", "*/"):
+            depth = 0
+            for i in range(len(s) - 1, -1, -1):
+                c = s[i]
+                depth += (c == ")") - (c == "(")
+                if depth == 0 and c in ops:
+                    left, right = formula(s[:i].strip()), formula(s[i + 1 :].strip())
+                    if c == "/":
+                        check(right != 0, "division by zero")
+                        return left / right
+                    return left + right if c == "+" else left - right if c == "-" else left * right
+        if s.endswith("%"):
+            return formula(s[:-1].strip()) / 100
+        if s.startswith("(") and s.endswith(")"):
+            return formula(s[1:-1].strip())
+        return atom(s)
 
     while pending:
         before = len(pending)
@@ -310,13 +353,16 @@ def sheet_values(root, ns):
             except KeyError:
                 continue
             check(
-                abs(computed) < 10**15 and (not saved or int(saved) == computed),
+                (abs(computed) < 10**15 if focus is None else computed.numerator.bit_length() <= 256)
+                and (overrides or not saved or exact(saved) == computed),
                 "incorrect worksheet result",
             )
             values[key] = computed
             del pending[key]
         check(len(pending) < before, "unresolved worksheet input or circular formula")
-    return values
+    if focus is not None:
+        return values[focus]
+    return {k: decimal_value(v) for k, v in values.items()}
 
 
 def office(raw, ext, updates, caches=None):
@@ -359,7 +405,10 @@ def office(raw, ext, updates, caches=None):
                     if caches is not None and cell.find(ns + "f") is not None:
                         el = cell.find(ns + "v")
                         check(key not in caches, "duplicate stored result")
-                        caches[key] = (cell.find(ns + "f").text, int(el.text) if el.text else None)
+                        caches[key] = (
+                            cell.find(ns + "f").text,
+                            decimal_value(exact(el.text)) if el.text else None,
+                        )
                     if key in updates:
                         typ = cell.attrib.get("t", "n")
                         check(typ in ("inlineStr", "n"), "unsupported cell type")
@@ -442,7 +491,7 @@ def extract(raw, name, updates):
     lines = text.splitlines(keepends=True)
     if ext == ".eml":
         sep = next(i for i, line in enumerate(lines) if not line.rstrip("\r\n"))
-        check(any(s.lower().strip() == "x-unsent: 1" for s in lines[:sep]), "not an unsent draft")
+        local_copy(lines[:sep])
     else:
         check(ext in (".txt", ".md"), "unknown document")
     for i, line in enumerate(lines):
@@ -829,6 +878,611 @@ def check_offer(receipt, model, edit, changes):
     return active
 
 
+def dependencies(raw):
+    text = raw.upper().replace("$", "").strip()
+    cells = set(re.findall(r"[A-Z]{1,3}[1-9][0-9]{0,6}", text))
+    series = re.fullmatch(r"SUM\(\s*([A-Z]+)(\d+)\s*:\s*([A-Z]+)(\d+)\s*\)", text)
+    if series:
+        start, end = int(series[2]), int(series[4])
+        check(series[1] == series[3] and start <= end < start + 128, "bad range")
+        cells.update(series[1] + str(i) for i in range(start, end + 1))
+    return cells
+
+
+def dependency_closure(formulas, cell):
+    reached = set()
+    queue = [cell]
+    while queue:
+        key = queue.pop()
+        if key in formulas:
+            for ref in dependencies(formulas[key]) - reached:
+                reached.add(ref)
+                queue.append(ref)
+    return reached
+
+
+def sheet_xml(receipt, path, sheet):
+    check(re.fullmatch(r"sheet[0-9]+", sheet), "invalid worksheet")
+    key = receipt["prepare"]["before"][path]
+    raw = base64.b64decode(receipt["objects"][key], validate=True)
+    check(hash_bytes(raw) == key and len(raw) <= 8 * 1024 * 1024, "wrong input evidence")
+    with zipfile.ZipFile(io.BytesIO(raw)) as z:
+        xml = z.read("xl/worksheets/" + sheet + ".xml")
+    check(b"<!DOCTYPE" not in xml and b"\x00" not in xml, "unsupported input XML")
+    ns = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
+    book = ET.fromstring(xml)
+    formulas = {
+        c.get("r"): c.findtext(ns + "f") for c in book.iter(ns + "c") if c.find(ns + "f") is not None
+    }
+    return book, ns, formulas
+
+
+def verify_input_set(book, ns, target, codes, original, choices, upstream, changes, line, info):
+    """Independently delimit all one-cell solutions on the physical worksheet.
+
+    Evaluate the sheet's actual formula text with fractions and bisect each
+    allowed literal. Exclude a choice if it changes a separate formula result.
+    """
+    import bisect
+
+    qty = target.split("!")[1]
+    sheet = target.split("!")[0] + "!"
+    cone = dependency_closure(codes, qty)
+    active = cone | {qty}
+    check(len(active) <= 96 and len(cone - codes.keys()) <= 32, "inverse proof too large")
+    literals = {sheet + x for x in cone - codes.keys()}
+    check(literals == upstream.keys(), "unreported worksheet input")
+    for key in active & codes.keys():
+        expr = codes[key].upper().replace("$", "")
+        check(
+            ("-" not in expr and "/" not in expr and "." not in expr and "%" not in expr)
+            or re.fullmatch(r"ROUNDUP\(\s*[A-Z]{1,3}[0-9]+\s*/\s*[1-9]\d*\s*,\s*0\s*\)", expr),
+            "non-monotonic inverse expression",
+        )
+    fixed = {
+        p["spans"][-1][0]
+        for p in info["links"]
+        if p["path"] == info["inverse"]["path"] and p["role"] != "quantity"
+    }
+    requested = info["quantity"]
+    range_size = 1000000
+    edits = {
+        addr[len(line + sheet) :]: pair[1]
+        for addr, pair in changes.items()
+        if addr.startswith(line + sheet)
+    }
+    unchanged = {
+        label: v for label, v in edits.items() if label not in codes and sheet + label not in literals
+    }
+    valid = []
+    for field in sorted(literals - fixed):
+        col = field.split("!")[1]
+        check(type(original[col]) is int and 1 <= original[col] <= range_size, "bad input domain")
+
+        def output(n, changed=col):
+            return sheet_values(book, ns, {changed: n}, active, qty)
+
+        # Count positions below and at the requested value independently.
+        domain = range(1, range_size + 1)
+        lo = bisect.bisect_left(domain, requested, key=output) + 1
+        hi = bisect.bisect_right(domain, requested, key=output)
+        check(hi - lo < 12, "unreported packing alternatives")
+        for value in range(lo, hi + 1):
+            derived = sheet_values(book, ns, {**unchanged, col: value})
+            if all(same(derived[k], edits.get(k, original[k])) for k in codes):
+                valid.append((field, value, lo, hi))
+    check(
+        valid == [(s["field"], s["after"], s["low"], s["high"]) for s in choices],
+        "missing or invalid packing alternatives",
+    )
+
+
+def check_reversal(receipt):
+    """Check a direct byte restoration separately from a later selective reversal."""
+    before = receipt["prepare"]
+    plan = before["plan"]
+    source = receipt.get("sourceRecovery")
+    if plan["request"].get("kind") != "reverse":
+        check(not source and "reversal" not in plan, "unexpected prior recovery")
+        return set(), {}
+    check(source and "reversal" in plan, "missing prior recovery evidence")
+    original = source["prepare"]
+    event = source["commit"]
+    prior = plan["reversal"]
+    check(
+        original["kind"] == "prepare"
+        and event["kind"] == "commit"
+        and original["id"] == event["id"] == plan["request"]["id"] == prior["id"]
+        and stamp(event) == prior["digest"]
+        and event["parent"] == stamp(original)
+        and original["approval"] == event["approval"] == stamp(original["plan"])
+        and original["after"] == event["files"]
+        and original["before"] == original["plan"]["files"]
+        and original["plan"]["folder"] == plan["folder"]
+        and event["seq"] < before["seq"],
+        "invalid connection to original recovery",
+    )
+    check(
+        original["stages"].keys() == original["plan"]["writes"].keys()
+        and original["after"] == {**original["before"], **original["plan"]["writes"]},
+        "inconsistent original file manifest",
+    )
+    exact = {
+        name
+        for name in original["stages"]
+        if before["before"].get(name) == original["after"][name]
+        and before["after"].get(name) == original["before"][name]
+    }
+    direct = plan["head"] == prior["digest"]
+    if direct:
+        check(
+            before["before"] == original["after"] and before["after"] == original["before"],
+            "direct reversal differs from the original bytes",
+        )
+    check(prior["direct"] is direct, "incorrect reversal scope")
+    return exact, {
+        "reversal": {
+            "source": prior["id"],
+            "direct": direct,
+            "files_restored_byte_for_byte": len(exact),
+        }
+    }
+
+
+def verify_inputs(receipt, info, changes, answers):
+    """Test every advertised input choice against the actual saved worksheet."""
+    inverse = info["inverse"]
+    path = inverse["path"]
+    target = inverse["field"]
+    sheet, address = target.split("!")
+    check(
+        re.fullmatch(r"sheet[0-9]+", sheet) and inverse["target"] == info["quantity"],
+        "wrong quantity target",
+    )
+    book, ns, codes = sheet_xml(receipt, path, sheet)
+    cells = {x.get("r"): x for x in book.iter(ns + "c")}
+    original = sheet_values(book, ns)
+    check(
+        cells[address].findtext(ns + "f") == inverse["formula"]
+        and original[address] == inverse["before"] == info["saved"][-1]["quantity"],
+        "quantity formula differs",
+    )
+    options = inverse["options"]
+    check(
+        1 <= len(options) <= 12 and len(options) == len({(o["field"], o["after"]) for o in options}),
+        "invalid input choices",
+    )
+    selected = inverse["selected"]
+    check(
+        type(selected) is int
+        and 0 <= selected < len(options)
+        and (selected == 0 if len(options) == 1 else answers.get("quote.inputs") == selected),
+        "packing choice not authorized",
+    )
+    used = {item["field"]: item["value"] for item in inverse["inputs"]}
+    for field, value in used.items():
+        tab, col = field.split("!")
+        check(
+            tab == sheet and original[col] == value and cells[col].find(ns + "f") is None,
+            "input is not a literal from this sheet",
+        )
+    line = path + SEP
+    verify_input_set(book, ns, target, codes, original, options, used, changes, line, info)
+    for i, option in enumerate(options):
+        k = option["field"]
+        col = k.split("!")[1]
+        check(
+            option["before"] == used[k]
+            and option["before"] != option["after"]
+            and 1 <= option["low"] <= option["after"] <= option["high"] <= 1000000,
+            "inconsistent quantity option",
+        )
+        for n in set(option[x] for x in ("low", "high", "after")):
+            derived = sheet_values(book, ns, {col: n})
+            check(
+                derived[address] == inverse["target"],
+                "alternate packing does not reach the requested quantity",
+            )
+        if i == selected:
+            check(
+                changes[line + k] == (option["before"], option["after"]),
+                "different packing input edited",
+            )
+        elif k != options[selected]["field"]:
+            check(line + k not in changes, "more than one quantity input changed")
+    chosen = options[selected]
+    check({k for k in used if line + k in changes} == {chosen["field"]}, "unexpected input change")
+    check(changes[line + target] == (inverse["before"], inverse["target"]), "incorrect resulting count")
+    return line + chosen["field"]
+
+
+def local_copy(lines):
+    headers = {}
+    for line in lines:
+        name, colon, word = line.partition(":")
+        key = name.lower()
+        check(colon and key not in headers, "ambiguous mail header")
+        headers[key] = word.strip().lower()
+    check(
+        headers.get("content-type", "text/plain").split(";")[0].strip() == "text/plain"
+        and headers.get("content-transfer-encoding", "7bit") in {"7bit", "8bit"}
+        and "received" not in headers
+        and "dkim-signature" not in headers,
+        "delivered or unsupported mail format",
+    )
+    if headers.get("x-unsent") == "1":
+        return False
+    check(
+        headers.get("to")
+        and headers.get("subject")
+        and headers.keys()
+        <= {"to", "subject", "content-type", "content-transfer-encoding", "mime-version"},
+        "unmarked message has unsupported headers",
+    )
+    return True
+
+
+def quote_check(receipt, changes, heads, model):
+    """Read the saved copies independently. Recompute terms and every numeric substitution."""
+    plan = receipt["prepare"]["plan"]
+    info, request = plan["quote"], plan["request"]
+    rows, sources = info["saved"], info["sources"]
+    check(len(rows) == len(sources) and 2 <= len(rows) <= 40, "missing quote revision")
+    check(
+        all(a["seq"] < b["seq"] for a, b in zip(sources, sources[1:], strict=False)),
+        "quote revision order",
+    )
+    check(len({r["quantity"] for r in rows}) > 1, "no quantity transition")
+    check(rows[-1]["quantity"] == request["wrong"], "wrong quantity source")
+    check(info["quantity"] == request["quantity"], "different requested quantity")
+    last = rows[-1]
+    policy = info["policy"]
+    if "agreement" in request:
+        stated = request["agreement"]
+        check(
+            stated["policy"] == policy
+            and stated["value"] == (info["rateBps"] if policy == "rate" else last["discount"])
+            and stated["symbol"] == ("" if policy == "rate" else info["currency"]),
+            "unhonored discount instruction",
+        )
+    if len(info["possibilities"]) > 1:
+        check(plan["answers"].keys() == {"quote.terms"}, "pricing decision omitted")
+    ranked = info["ranking"]
+    answers = plan["answers"]
+    check(
+        all(
+            (
+                not a.get("settlesInputs", True),
+                not a["settlesPrice"],
+                -a["moneyFields"],
+                -a["spreadCents"],
+                -a["fields"],
+                a["key"],
+            )
+            <= (
+                not b.get("settlesInputs", True),
+                not b["settlesPrice"],
+                -b["moneyFields"],
+                -b["spreadCents"],
+                -b["fields"],
+                b["key"],
+            )
+            for a, b in zip(ranked, ranked[1:], strict=False)
+        ),
+        "question rank",
+    )
+    if ranked:
+        key = ranked[0]["key"]
+        check(
+            answers.keys() == {key}
+            and type(answers[key]) is int
+            and answers[key] in range(len(ranked[0]["options"])),
+            "missing quote choice",
+        )
+        if key == "quote.terms":
+            check(policy == ("fixed", "rate")[answers[key]], "different discount choice")
+    else:
+        check(not answers, "unexpected quote answer")
+
+    def reconcile(row):
+        check(
+            set(row) == {"quantity", "unit", "gross", "discount", "fee", "total"}
+            and all(type(v) is int and 0 <= v < 2**53 for v in row.values()),
+            "invalid quote units",
+        )
+        check(
+            row["quantity"]
+            and row["unit"]
+            and row["quantity"] * row["unit"] == row["gross"]
+            and row["gross"] - row["discount"] + row["fee"] == row["total"],
+            "quote arithmetic",
+        )
+
+    for r in rows:
+        reconcile(r)
+    for mode, r in info["possibilities"].items():
+        check(
+            mode in ("fixed", "rate")
+            and r["quantity"] == request["quantity"]
+            and r["unit"] == last["unit"]
+            and r["fee"] == last["fee"],
+            "quote inputs",
+        )
+        if mode == "fixed":
+            check(last["discount"] == r["discount"], "lost fixed discount")
+        else:
+            rate = info["rateBps"]
+            check(type(rate) is int and 0 <= rate < 10000, "invalid rate")
+            for sample in (last, r):
+                check(
+                    nearest_cent(Fraction(sample["gross"] * rate, 1000000)) * 100 == sample["discount"],
+                    "lost discount rate",
+                )
+        check(
+            r["total"] == r["gross"] - r["discount"] + r["fee"]
+            and r["gross"] == r["quantity"] * r["unit"],
+            "incorrect quote alternative",
+        )
+    result = info["result"]
+    check(result == info["possibilities"][policy], "unannounced pricing decision")
+    reconcile(result)
+    check(result["discount"] <= result["gross"], "negative net price")
+
+    # Group reads to parse each version of each document once.
+    needed = defaultdict(set)
+    for link in info["links"]:
+        spans = link["spans"]
+        check(len(spans) == len(rows) and spans[-1], "missing quote span")
+        for i, part in enumerate(spans):
+            if part:
+                needed[i, link["path"]].add(part[0])
+    extracted = {}
+    order = {}
+    for (i, path), fields in sorted(needed.items()):
+        key = sources[i]["files"][path]
+        observed = sources[i]["observations"][path]
+        check(order.get(path, -1) < observed["version"], "crossed saved versions")
+        order[path] = observed["version"]
+        if observed["file"] != path:
+            check(
+                plan["files"][observed["file"]] == key and observed["file"] not in plan["writes"],
+                "older revision changed",
+            )
+        if i == len(rows) - 1:
+            check(key == plan["files"][path], "incorrect live version")
+        data = base64.b64decode(receipt["objects"][key], validate=True)
+        check(len(data) <= 8 * 1024 * 1024 and hash_bytes(data) == key, "bad saved revision")
+        extracted[i, path] = extract(data, path, fields)[0]
+        check(extracted[i, path].keys() == fields, "missing quote witness")
+
+    if request.get("keepPercentage"):
+        check(policy == "rate", "missed instruction to keep the rate")
+    check(info.get("uncertain", []) == request.get("uncertain", []), "unreported uncertainty")
+    included = set(info["included"])
+    single = set(info.get("onlyCurrent", []))
+    check(
+        single == {s["path"] for s in info["streams"] if s["observations"] == 1},
+        "single-copy evidence not declared",
+    )
+    projections = defaultdict(list)
+    supported = defaultdict(set)
+    source_found = False
+    for link in info["links"]:
+        path, role = link["path"], link["role"]
+        supported[path].add(role)
+        manual = link.get("confirmed")
+        if manual:
+            check(
+                manual.startswith("quote.mention.")
+                and role == "quantity"
+                and answers.get(manual) == 0
+                and not any(link["spans"][:-1]),
+                "unconfirmed later count",
+            )
+        for i, span in enumerate(link["spans"]):
+            row = rows[i]
+            if span is None:
+                check(
+                    manual
+                    or path in single
+                    or role in ("rate", "discount")
+                    and row["discount"] == 0
+                    or path in info["drafts"]
+                    and path not in sources[i]["files"],
+                    "unsupported gap",
+                )
+                continue
+            field, start, end, word = span
+            text = str(extracted[i, path][field])
+            check(
+                0 <= start < end <= len(text)
+                and text[start:end] == word
+                and re.fullmatch(r"(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,4})?", word)
+                and not text[max(0, start - 1) : start].isdigit()
+                and not text[end : end + 1].isdigit(),
+                "incorrect number in saved revision",
+            )
+            if role == "quantity" and not manual:
+                context = (field + " " + text[:start]).lower().strip()
+                check(
+                    not re.search(
+                        r"(?:\b(?:room|desk|gate|street|dock|floor|booth|id|reference|ref|code|studio|suite|serial|phone|batch)\s*[:#=.-]*|[a-z]+[-#])$",
+                        context,
+                    )
+                    and not re.match(r"\s*(?:hours?|days?|months?|weeks?|%)\b", text[end:], re.I),
+                    "identifier or duration cannot stand in for the order quantity",
+                )
+            amount = exact(word.replace(",", ""))
+            if role == "rate":
+                options = {amount / 100}
+                if amount < 1 and not text[end:].lstrip().startswith("%"):
+                    options.add(amount)
+                check(
+                    any(nearest_cent(row["gross"] * x / 100) * 100 == row["discount"] for x in options),
+                    "rate is inconsistent with the saved quote",
+                )
+            else:
+                check(
+                    amount * (1 if role == "quantity" else 100) == row[role], "unsupported quoted value"
+                )
+        address = path + SEP + field
+        if role == "quantity" and heads[address] == request["event"] and path in included:
+            source_found = True
+        if path not in included:
+            continue
+        if role == "rate":
+            if policy == "rate":
+                continue
+            base = 1 if amount < 1 and not text[end:].lstrip().startswith("%") else 100
+            expected = Fraction(result["discount"] * base, result["gross"])
+            if expected != amount:
+                v = str(decimal_value(expected))
+                digits = len(word.partition(".")[2])
+                if digits:
+                    whole, _, suffix = v.partition(".")
+                    v = whole + "." + suffix.ljust(digits, "0")
+                if path.lower().endswith(".xlsx"):
+                    v = str(decimal_value(expected))
+                projections[address].append((start, end, v))
+            continue
+        if result[role] == last[role]:
+            continue
+        next_value = result[role]
+        value = f"{next_value:,}" if role == "quantity" else f"{next_value // 100:,}"
+        if "," not in word:
+            value = value.replace(",", "")
+        if role != "quantity":
+            digits = f"{next_value % 100:02d}".rstrip("0")
+            digits = digits.ljust(len(word.partition(".")[2]), "0")
+            if len(digits) == 1 and re.search(r"([$£€]|\bUSD|\bGBP|\bEUR)\s*$", text[:start], re.I):
+                digits += "0"
+            value += "." + digits if digits else ""
+        projections[address].append((start, end, value))
+    check(
+        source_found
+        and any("total" in s for s in supported.values())
+        and any(
+            path.lower().endswith(".xlsx") and "quantity" in s and s & {"gross", "total"}
+            for path, s in supported.items()
+        ),
+        "missing quantity or pricing witness",
+    )
+    check(
+        all(path in included or path in info["drafts"] for path in supported),
+        "non-draft quote source unexpectedly omitted",
+    )
+    if ranked and ranked[0]["key"].startswith("quote.draft."):
+        drafts = info["drafts"]
+        index = int(ranked[0]["key"].split(".")[-1])
+        check((drafts[index] in included) == (answers[ranked[0]["key"]] == 0), "different draft choice")
+    named = {e["id"]: e for e in model["events"]}
+    for address, edits in projections.items():
+        check(address in changes, "missing quoted field")
+        old, new = changes[address]
+        path, field = address.split(SEP, 1)
+        check(same(old, extracted[len(rows) - 1, path][field]), "quote source disagrees")
+        written = ""
+        pos = 0
+        for start, end, v in sorted(edits):
+            check(start >= pos, "overlapping number substitutions")
+            written += str(old)[pos:start] + v
+            pos = end
+        written += str(old)[pos:]
+        if path.lower().endswith(".xlsx") and str(old).replace(".", "", 1).isdigit():
+            check(
+                same(decimal_value(exact(written)), new), "workbook number differs from the projection"
+            )
+        else:
+            check(written == str(new), "wording outside a quoted number changed")
+    for name in single:
+        check(
+            sum(
+                1
+                for x in info["links"]
+                if x["path"] == name and x["role"] == "quantity" and not x.get("confirmed")
+            )
+            == 1,
+            "ambiguous single-copy order quantity",
+        )
+        check(
+            all(name not in src["files"] for src in sources[:-1])
+            and {"quantity", "unit", "total"} <= supported[name]
+            and supported[name] & {"rate", "discount"},
+            "insufficient present-only evidence",
+        )
+        if name not in info["drafts"]:
+            check("gross" in supported[name], "missing workbook subtotal")
+            for part in info["links"]:
+                if part["path"] == name and part["role"] in ("gross", "total"):
+                    check(
+                        named[heads[name + SEP + part["spans"][-1][0]]].get("formula"),
+                        "single-copy workbook evidence lacks formulas",
+                    )
+        else:
+
+            def identifiers(filename):
+                words = [
+                    str(e["observed"])
+                    for e in model["events"]
+                    if e.get("path") == filename and heads.get(e.get("slot")) == e["id"]
+                ]
+                return {
+                    v.upper()
+                    for text in words
+                    for v in re.findall(r"\b[A-Za-z]{1,10}[-#]\d{2,12}\b", text)
+                }
+
+            check(
+                identifiers(name) & identifiers(named[request["event"]]["path"]),
+                "single draft lacks a common reference",
+            )
+    other = changes.keys() - projections.keys()
+    inspected = {}
+    computed = []
+    for item in info["links"]:
+        name = item["path"]
+        if not name.lower().endswith(".xlsx"):
+            continue
+        sheet, cell = item["spans"][-1][0].split("!")
+        if (name, sheet) not in inspected:
+            inspected[name, sheet] = sheet_xml(receipt, name, sheet)[2]
+        if item["role"] == "quantity" and cell in inspected[name, sheet]:
+            computed.append((name, sheet + "!" + cell))
+    check(
+        computed
+        == ([(info["inverse"]["path"], info["inverse"]["field"])] if "inverse" in info else []),
+        "missing or unexpected inverse evidence",
+    )
+    if "inverse" in info:
+        selected_input = verify_inputs(receipt, info, changes, answers)
+        check(selected_input in other, "packing input not reported")
+        other.remove(selected_input)
+    for address in other:
+        name, key = address.split(SEP)
+        check(name.lower().endswith(".xlsx") and "!" in key, "extra change outside quote")
+        sheet, cell = key.split("!")
+        codes = inspected.get((name, sheet), {})
+        check(
+            cell in codes and codes[cell] == named[heads[address]].get("formula"),
+            "extra change is not a real formula",
+        )
+        parents = dependency_closure(codes, cell)
+        check(
+            any(name + SEP + sheet + "!" + k in changes for k in parents - codes.keys()),
+            "extra change has no changed formula input",
+        )
+    check(
+        not any(address.split(SEP)[0] not in included for address in changes), "changed held document"
+    )
+    return {
+        "saved_revisions": len(rows),
+        "policy": policy,
+        "total_cents": result["total"],
+        "witnesses": len(info["links"]),
+        "questions_answered": len(answers),
+    }
+
+
 def verify(receipt, pin=None):
     check(receipt["schema"] == "unwind.receipt/1", "wrong receipt format")
     before, done = receipt["prepare"], receipt["commit"]
@@ -858,6 +1512,9 @@ def verify(receipt, pin=None):
     proof = plan["proof"]
     model, edit, proj = proof["model"], proof["interventions"], proof["projection"]
     answers = plan["answers"]
+    if plan["request"].get("kind") == "quote":
+        check(proof["modelAnswers"] == {}, "unexpected recorded answer")
+        answers = {}
     if plan["request"].get("kind") == "align":
         answers = {k: v for k, v in answers.items() if not k.startswith("bind.")}
         check(proof["modelAnswers"] == answers, "unreported model assumptions")
@@ -1012,6 +1669,15 @@ def verify(receipt, pin=None):
         )
         reader, _ = extract(content, name, claims)
         check(canonical(reader) == canonical(claims), "preserved values differ from original file")
+    unmarked = []
+    for name in sorted(grouped):
+        if name.lower().endswith(".eml"):
+            raw = base64.b64decode(receipt["objects"][plan["files"][name]], validate=True)
+            lines = raw.decode("utf-8-sig").splitlines()
+            if local_copy(lines[: lines.index("")]):
+                unmarked.append(name)
+    check(plan.get("localMessages", []) == unmarked, "delivery status is missing or wrong")
+    exact_restorations, reverse_report = check_reversal(receipt)
     supplied = plan.get("cacheUpdates", [])
     verified = []
     for name, fields in sorted(grouped.items()):
@@ -1046,9 +1712,7 @@ def verify(receipt, pin=None):
                 verified.append(
                     {"path": name, "field": key, "formula": formula, "before": prior, "after": now}
                 )
-            if plan["request"].get("kind") != "reverse" and (
-                name + SEP + key in changes or key in fills
-            ):
+            if name not in exact_restorations and (name + SEP + key in changes or key in fills):
                 check(now is not None, "empty stored result after repair")
     check(canonical(verified) == canonical(supplied), "worksheet cache evidence mismatch")
     extras = (
@@ -1061,6 +1725,9 @@ def verify(receipt, pin=None):
     )
     if plan["request"].get("kind") == "align":
         extras["alignment"] = alignment_check(receipt, changes, receipt["objects"])
+    if plan["request"].get("kind") == "quote":
+        extras["quote"] = quote_check(receipt, changes, heads, model)
+    extras.update(reverse_report)
     check("lineage" in plan and "lineage" in done, "missing version records")
     if "lineage" in plan:
         check(

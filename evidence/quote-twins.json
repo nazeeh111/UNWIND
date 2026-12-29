@@ -1,0 +1,96 @@
+{
+  "scope": "Designed pairs, each with identical file bytes and description, but two different intended discounts. The hidden answer goes only to the selected question.",
+  "authors": "python-docx, XlsxWriter and Python email. Three programmed layouts. No operations recorded.",
+  "pairs": 12,
+  "one_answer_runs": 24,
+  "exact_readbacks": 24,
+  "verified_receipts": 24,
+  "exact_reversals": 24,
+  "unconditional_single_answer_upper_bound": 12,
+  "cases": [
+    {
+      "layout": "folders",
+      "before": 60,
+      "after": 17,
+      "fixed_cents": 21945,
+      "rate_cents": 30523
+    },
+    {
+      "layout": "folders",
+      "before": 80,
+      "after": 21,
+      "fixed_cents": 19250,
+      "rate_cents": 32156
+    },
+    {
+      "layout": "folders",
+      "before": 48,
+      "after": 23,
+      "fixed_cents": 22275,
+      "rate_cents": 34931
+    },
+    {
+      "layout": "folders",
+      "before": 100,
+      "after": 16,
+      "fixed_cents": 12960,
+      "rate_cents": 31104
+    },
+    {
+      "layout": "loose",
+      "before": 64,
+      "after": 29,
+      "fixed_cents": 28875,
+      "rate_cents": 34891
+    },
+    {
+      "layout": "loose",
+      "before": 40,
+      "after": 35,
+      "fixed_cents": 101210,
+      "rate_cents": 103827
+    },
+    {
+      "layout": "loose",
+      "before": 72,
+      "after": 19,
+      "fixed_cents": 47200,
+      "rate_cents": 68400
+    },
+    {
+      "layout": "loose",
+      "before": 50,
+      "after": 23,
+      "fixed_cents": 26520,
+      "rate_cents": 37536
+    },
+    {
+      "layout": "staggered",
+      "before": 56,
+      "after": 32,
+      "fixed_cents": 28350,
+      "rate_cents": 37800
+    },
+    {
+      "layout": "staggered",
+      "before": 44,
+      "after": 28,
+      "fixed_cents": 50880,
+      "rate_cents": 59360
+    },
+    {
+      "layout": "staggered",
+      "before": 84,
+      "after": 39,
+      "fixed_cents": 25200,
+      "rate_cents": 40950
+    },
+    {
+      "layout": "staggered",
+      "before": 90,
+      "after": 31,
+      "fixed_cents": 103840,
+      "rate_cents": 131688
+    }
+  ]
+}

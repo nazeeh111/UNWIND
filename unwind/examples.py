@@ -88,6 +88,9 @@ def excel(rows, tab="Birthday"):
     )
 
     def cell(addr, v):
+        if isinstance(v, tuple):
+            formula, result = v
+            return f'<c r="{addr}" t="n"><f>{escape(formula)}</f><v>{result}</v></c>'
         if type(v) is int:
             return f'<c r="{addr}" t="n"><v>{v}</v></c>'
         return f'<c r="{addr}" t="inlineStr"><is><t>{escape(v)}</t></is></c>'
@@ -836,7 +839,120 @@ def late(j):
     j.capture("Changed the ride and added instructions")
 
 
+def packing(j):
+    """Only the written offer has earlier copies. The live sheet determines the count."""
+    for i, (units, discount) in enumerate(((48, 0), (96, 0), (96, 384))):
+        quote = word(
+            [
+                "Print studio · AR-96",
+                f"{units} art prints at $20 each",
+                f"Subtotal ${units * 20}",
+                "Negotiated discount 20%" if i == 2 else "No discount",
+                f"Discount ${discount}",
+                f"Total ${units * 20 - discount}",
+                "Paper: Cotton" if i == 2 else "Paper: Matte",
+            ]
+        )
+        if i < 2:
+            j.capture(
+                f"Saved quote {i + 1}",
+                "Imported",
+                archived={"Print quote.docx": parse("Print quote.docx", quote)},
+            )
+    root = j.folder.path
+    put(root, "Print quote.docx", quote)
+    put(
+        root,
+        "Packing.xlsx",
+        excel(
+            [
+                ("Tubes", 8),
+                ("Prints per tube", 12),
+                ("Art prints", ("B1*B2", 96)),
+                ("Unit price", 20),
+                ("Subtotal", ("B3*B4", 1920)),
+                ("Discount rate", 20),
+                ("Discount", ("B5*B6/100", 384)),
+                ("Total", ("B5-B7", 1536)),
+                ("Cards requested", 96),
+                ("Studio", 96),
+            ],
+            "Packing",
+        ),
+    )
+    put(
+        root,
+        "Dispatch.eml",
+        draft(
+            "gallery",
+            "Order AR-96",
+            [
+                "Your 96 art prints at $20 each come to $1536 with the agreed 20% discount.",
+                "The studio will now use cotton paper. Please collect at Studio 96.",
+            ],
+        ),
+    )
+    j.capture("Current files", "On this Mac")
+
+
+def quote(j):
+    """Three ordinary saved versions. Supply no recipes, choices or read records."""
+    from .documents import parse
+
+    for position, (qty, cut) in enumerate(((24, 0), (42, 0), (42, 63)), 1):
+        late = position == 3
+        gross = qty * 15
+        total = gross - cut
+        email = draft(
+            "studio",
+            f"Your order of {qty} enamel mugs",
+            [
+                "Hi Sam,",
+                f"We can supply {qty} enamel mugs for a total of ${total}.00. Collect from Dock 42.",
+                "I’ve arranged a teal glaze and a Friday pickup."
+                if late
+                else "The glaze is still open.",
+            ],
+        )
+        files = {
+            "Studio quote.md": (
+                f"# Enamel mugs\n\nQuantity: {qty}\nUnit price: $15.00\nSubtotal: ${gross}.00\n"
+                f"Discount: ${cut}.00\nTotal: ${total}.00\n"
+                "Collection: Dock 42\n"
+                + (
+                    "Finish: Teal\nCheck whether to pack 42 presentation sleeves.\n"
+                    if late
+                    else "Finish: White\n"
+                )
+            ).encode(),
+            "Costs.xlsx": excel(
+                [
+                    ("Quantity", qty),
+                    ("Unit price", 15),
+                    ("Subtotal", gross),
+                    ("Discount", cut),
+                    ("Total", total),
+                    ("Loading dock", 42),
+                    ("Pickup", "Friday" if late else "Monday"),
+                ]
+            ),
+            "Reply.eml": email,
+        }
+        if late:
+            for path, raw in files.items():
+                (j.folder.path / path).write_bytes(raw)
+            j.capture("Current files", "On this Mac")
+        else:
+            j.capture(
+                f"Saved copy {position}",
+                "Imported",
+                archived={name: parse(name, raw) for name, raw in files.items()},
+            )
+
+
 EXAMPLES = {
+    "quote": ("Studio quote", quote),
+    "packing": ("Print studio", packing),
     "dinner": (DINNER, dinner),
     "moving": (MOVING, moving),
     "seating": ("AI seating plan", seating),

@@ -1,0 +1,11 @@
+{
+  "seed": 284616,
+  "instances": 1800,
+  "joint_choices": 57690,
+  "question_scores": 7315,
+  "alignment_matrices": 69704,
+  "ordered_subsets": 82136,
+  "multiple_alignments": 528,
+  "infeasible_alignments": 64289,
+  "mismatches": 0
+}
