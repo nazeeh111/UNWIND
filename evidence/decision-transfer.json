@@ -1,0 +1,13 @@
+{
+  "case": "Kiln shelves",
+  "initial": 612,
+  "revised": 630,
+  "reverse_original": 756,
+  "restored_total_recalculated_in_libreoffice": 756,
+  "recorded_advance": 204,
+  "recalculated_advance": 210,
+  "rewrite_preserved": true,
+  "matched_direct_readback": true,
+  "conflict_stopped": true,
+  "revision_reversed_exactly": true
+}

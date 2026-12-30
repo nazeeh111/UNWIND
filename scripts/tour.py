@@ -51,7 +51,9 @@ def collect(base, kind, query):
         return dispatch(base, {"cmd": cmd, "workspace": identity, **kw})
 
     lookup = call("find", query=query)
-    if kind in ("quote","packing"):
+    if kind in ("quote", "packing", "rethink"):
+        if kind == "rethink":
+            state["receipts"] = []
         first = spec = None
         req = lookup["suggestion"]["request"]
     elif kind == "late":
@@ -86,9 +88,9 @@ def collect(base, kind, query):
             plans["deferred"] = call("preview", request={**req, "defer": p["proposal"]["held"]})
             assert plans["deferred"]["ready"]
         else:
-            assert p["ready"], (kind,answers,p["errors"])
-            if kind in ("packing","quote"):
-                assert len(p["writes"])==3, (kind,p["quote"]["held"])
+            assert p["ready"], (kind, answers, p["errors"])
+            if kind in ("packing", "quote"):
+                assert len(p["writes"]) == 3, (kind, p["quote"]["held"])
 
     visit({})
     flex = None
@@ -123,7 +125,7 @@ def collect(base, kind, query):
     return {
         "state": state,
         "root": first,
-        "suggestion": lookup.get("suggestion") if kind in ("quote","packing") else None,
+        "suggestion": lookup.get("suggestion") if kind in ("quote", "packing", "rethink") else None,
         "flex": flex,
         "spec": spec,
         "plans": plans,
@@ -138,6 +140,7 @@ def create():
     cases = {
         "packing": "We ordered 72 prints, not 96. Keep the negotiated percentage.",
         "quote": "I put 42 mugs instead of 24 on the quote. Keep the negotiated discount.",
+        "rethink": "The discount was $63 off.",
         "roster": "I sorted the email column by itself",
         "dinner": "I typed 81 guests instead of 18 for Mom’s birthday",
         "seating": "I mistyped the guest count for dinner",

@@ -7,6 +7,7 @@ import os
 import shutil
 from pathlib import Path
 
+from decision_transfer import write_files
 from quote_roundtrip import brass
 from quote_transfer import mugs, trays
 
@@ -15,7 +16,7 @@ START = """UNWIND  ·  Try a recovery with real files
 These are fictional documents. There is no UNWIND history in this kit.
 Keep the zip as a fresh copy. Close any editors before approving a change.
 
-1. Open the Mac app, choose Add a folder, then choose one of the three
+1. Open the Mac app, choose Add a folder, then choose one of the four
    numbered folders inside this kit. Leave the earlier-folder box off.
    Each folder already has earlier versions alongside today's documents.
    Only the unnumbered files should change.
@@ -48,9 +49,29 @@ Keep the zip as a fresh copy. Close any editors before approving a change.
     cartons of twelve. This is the same price with different packing.
     Check the formulas, the contact and both unrelated uses of 72.
 
-The two .eml files are fictional local drafts with minimal headers. Their
-delivery status cannot be established from those headers. UNWIND only
-changes local files. Do not send the samples or put them in a synced folder.
+04  ·  Kiln shelves
+    I typed 36 kiln shelves when Clover ordered 30. Please correct the
+    quote, order sheet and draft while keeping the saving we negotiated
+    afterward and Jo’s collection instructions.
+
+    First choose $108 off. The new price is $612. Check that coverage
+    still lasts 36 months. To try a second change, open Quote.docx and
+    replace the whole price paragraph with the following sentence.
+
+    For the studio’s records, $612.00 is the agreed price for the shelves.
+
+    Save and close the document. On the receipt choose Change quantity
+    or discount. Save your edit in history when prompted. Preview 12.5%
+    off. All three files should now show $630 in the preview. Look for
+    the new wording. Reversing this latest change brings back $612.
+
+    Use a single plain run for the sentence. If your word processor
+    splits it into several pieces, UNWIND may ask you to review it.
+    Changed my answer in the app also shows a later assistant estimate.
+
+The .eml files are fictional local drafts. The delivery status of the
+two with minimal headers is unknown. UNWIND only changes local files.
+Do not send the samples or put them in a synced folder.
 """
 
 
@@ -62,6 +83,7 @@ def create(dest):
         ("01 Museum labels", brass),
         ("02 Birch trays", trays),
         ("03 Mug order", mugs),
+        ("04 Kiln shelves", write_files),
     ):
         root = dest / name
         root.mkdir(mode=0o700)

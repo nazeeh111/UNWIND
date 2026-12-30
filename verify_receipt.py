@@ -232,6 +232,15 @@ def replay(model, interventions, answers):
     valid = 0
     post = None
     affected, always = set(), set(real)
+    reports = {}
+    for effect in model.get("external", []):
+        check(
+            "comparison" not in effect and set(effect["reads"]) <= real.keys(),
+            "invalid external evidence",
+        )
+        if "report" in effect:
+            check(effect["report"] in effect["reads"], "unread report")
+            reports[effect["report"]] = None
     possible = defaultdict(set)
     for assignments in itertools.product(*ranges):
         env = {
@@ -255,6 +264,12 @@ def replay(model, interventions, answers):
             alternative[key] = interpret(interventions.get(key, recipe), alternative, env)
         else:
             valid += 1
+            for name in reports:
+                current = alternative[name]
+                if valid == 1:
+                    reports[name] = current
+                elif not same(reports[name], current):
+                    reports[name] = UNKNOWN
             for k, ix in zip(variables, assignments, strict=True):
                 possible[k].add(ix)
             diff = {k for k, x in alternative.items() if not same(x, actual[k])}
@@ -272,7 +287,16 @@ def replay(model, interventions, answers):
     for e in model.get("external", []):
         hits = [k for k in e["reads"] if k in affected]
         if hits or not e["reads"]:
-            effects.append({**e, "affectedReads": hits})
+            entry = {**e, "affectedReads": hits}
+            if "report" in e:
+                name = e["report"]
+                value = reports[name]
+                entry["comparison"] = {
+                    "recorded": real[name],
+                    "certain": value is not UNKNOWN,
+                    "recalculated": None if value is UNKNOWN else value,
+                }
+            effects.append(entry)
     forced = {
         k: next(iter(opts)) for k, opts in possible.items() if len(opts) == 1 and k not in answers
     }
@@ -1200,7 +1224,16 @@ def quote_check(receipt, changes, heads, model):
 
     for r in rows:
         reconcile(r)
-    for mode, r in info["possibilities"].items():
+    other = info.get("otherTerms", {})
+    if other:
+        check(
+            not info.get("inverse")
+            and (request.get("keepPercentage") or "agreement" in request)
+            and not (other.keys() & info["possibilities"].keys())
+            and set(info["possibilities"]) == {policy},
+            "undisclosed additional pricing terms",
+        )
+    for mode, r in {**other, **info["possibilities"]}.items():
         check(
             mode in ("fixed", "rate")
             and r["quantity"] == request["quantity"]
@@ -1483,7 +1516,655 @@ def quote_check(receipt, changes, heads, model):
     }
 
 
-def verify(receipt, pin=None):
+def split_words(text):
+    # Whitespace belongs to the surrounding unedited slices, never to a number.
+    return list(re.finditer(r"\d+(?:,\d{3})*(?:\.\d+)?|[^\W\d_]+|[^\s]", str(text)))
+
+
+def required_positions(a, b, positions):
+    """Independent shortest edit graph. Count paths through a diagonal edge.
+
+    All shortest paths through one specific diagonal, including all interleavings
+    of insertions/deletions, means that exact token pair is compulsory.
+    """
+    if a == b:
+        return {i: i for i in positions}
+    check(len(a) <= 512 and len(b) <= 512, "alignment exceeds limits")
+
+    def distances(x, y, keep):
+        length = list(range(len(y) + 1))
+        count = [1] * len(length)
+        rows = {}
+        for i, token in enumerate(x):
+            if i in keep:
+                rows[i] = length, count
+            d = [i + 1]
+            c = [1]
+            for k, other in enumerate(y):
+                candidates = [(length[k + 1] + 1, count[k + 1]), (d[-1] + 1, c[-1])]
+                if token == other:
+                    candidates.append((length[k], count[k]))
+                best = min(pair[0] for pair in candidates)
+                d.append(best)
+                c.append(sum(n for cost, n in candidates if cost == best))
+            length, count = d, c
+        return length[-1], count[-1], rows
+
+    distance, ways, forward = distances(a, b, positions)
+    _, _, reverse = distances(a[::-1], b[::-1], {len(a) - i - 1 for i in positions})
+    result = {}
+    for i in positions:
+        left, lc = forward[i]
+        right, rc = reverse[len(a) - i - 1]
+        for j in range(len(b)):
+            k = len(b) - 1 - j
+            if a[i] == b[j] and left[j] + right[k] == distance and lc[j] * rc[k] == ways:
+                result[i] = j
+    return result
+
+
+def product_labels(model, commit, roles):
+    names = set()
+    for addr, positions in roles.items():
+        source = successor_list(model, commit, addr)[0]["observed"]
+        if not isinstance(source, str):
+            continue
+        for i, r in positions.items():
+            if r != "quantity":
+                continue
+            suffix = source[split_words(source)[i].end() :].lower()
+            matched = re.match(
+                r"\s+([a-z]+(?: [a-z]+){0,3}?)\s+(?:at|for|come|comes|cost|costs|each)\b", suffix
+            )
+            if matched:
+                label = matched[1]
+                while label:
+                    names.add(label)
+                    label = label.partition(" ")[2]
+    return names
+
+
+def statement_symbol(text, tokens, n, products):
+    """Read a single price assertion by reducing either orientation to its label."""
+    if [i for i, t in enumerate(tokens) if t[0][0].isdigit()] != [n] or "#" in text:
+        return None
+    prefix = text[: tokens[n].start()].rstrip()
+    if not prefix or prefix[-1] not in "$£€":
+        return None
+    whole = prefix[:-1] + "#" + text[tokens[n].end() :]
+    line = " ".join(whole.lower().split()).removesuffix(".")
+    line = re.sub(r"^for (?:[a-z]+(?:['’]s)? ){0,3}(?:records|reference|review|clarity), ", "", line)
+    label, sep, product = line.partition(" for ")
+    if sep and product.removeprefix("the ") not in products:
+        return None
+    if label.startswith("# "):
+        label = re.sub(r"^# (?:is|equals) ", "", label)
+    else:
+        label = re.sub(r" (?:is |equals |comes to )?#$", "", label)
+    label = re.sub(r"^(?:the|your|our) ", "", label)
+    labels = {
+        a + " " + b
+        for a in ("net", "final", "agreed", "quoted")
+        for b in ("total", "price", "amount", "cost")
+    }
+    labels.update(
+        pre + "total" + post
+        for pre in ("", "order ", "grand ")
+        for post in ("", " price", " cost", " amount", " due")
+    )
+    return prefix[-1] if label in labels | {"balance due", "amount due"} else None
+
+
+def cited_amounts(text, products):
+    if not isinstance(text, str):
+        return []
+    text = text.casefold()
+    totals = []
+    for token in split_words(text):
+        if not token[0][0].isdigit():
+            continue
+        left = text[max(0, token.start() - 88) : token.start()].rstrip()
+        right = text[token.end() : token.end() + 96].lstrip()
+        marker = re.search(r"([$£€]|\b(?:usd|gbp|eur))\s*([+\-−–—]?)$", left)
+        sign = left[-1:]
+        if marker:
+            sign = marker[2] or left[: marker.start()].rstrip()[-1:]
+            role = marker[1]
+        elif re.match(r"%|(?:percent|per cent)\b", right):
+            role = "%"
+        elif any(re.match(re.escape(item) + r"\b", right) for item in products):
+            role = "product"
+        elif re.search(
+            r"\b(?:qty|quantity|saving[s]?|discount|balance|total|subtotal|rebate|price|amount|cost)"
+            r"(?:\s+(?:due|is|of|now|should|be|to|was|equals|at)){0,4}\s*[:=]?$",
+            left,
+        ):
+            role = "label"
+        else:
+            continue
+        totals.append((role, token[0], sign if sign in ("-", "+", "(", "−", "–", "—") else ""))
+    return sorted(totals)
+
+
+def trace_positions(source, target, roles, products):
+    if same(source, target):
+        return roles
+    check(type(source) is type(target) is str, "overlapping numeric edit")
+    check(
+        cited_amounts(source, products) == cited_amounts(target, products),
+        "changed or competing order terms",
+    )
+    x, y = split_words(source), split_words(target)
+    a, b = [i[0].casefold() for i in x], [i[0].casefold() for i in y]
+    caution = set(
+        (
+            "not never no old previous originally prior former formerly cancelled canceled rejected "
+            "obsolete outdated historical pending possible tentative estimated estimate deposit advance "
+            "unconfirmed maybe might instead excluding refunded refund credit surcharge"
+        ).split()
+    )
+    check(
+        [w for w in a if w in caution] == [w for w in b if w in caution], "possible change of meaning"
+    )
+    if len(roles) == 1 and "total" in roles.values():
+        i = next(iter(roles))
+        source_unit = statement_symbol(source, x, i, products)
+        outputs = {pos for pos, m in enumerate(y) if m[0][0].isdigit()}
+        j = next(iter(outputs)) if len(outputs) == 1 else None
+        final_unit = statement_symbol(target, y, j, products) if j is not None else None
+        if source_unit or final_unit:
+            check(source_unit == final_unit and x[i][0] == y[j][0], "changed named total")
+            return {j: "total"}
+
+    neighbors = defaultdict(list)
+    for i in roles:
+        for line in (range(i - 1, -1, -1), range(i + 1, len(a))):
+            seen = 0
+            for k in line:
+                if a[k] in "$£€%":
+                    continue
+                if not a[k].isalnum():
+                    break
+                neighbors[i].append(k)
+                seen += 1
+                if seen == 2:
+                    break
+    match = required_positions(a, b, set(roles) | {k for group in neighbors.values() for k in group})
+    out = {}
+    for i, role in roles.items():
+        check(i in match, "ambiguous rewritten order number")
+        j = match[i]
+        check(all(match.get(n) == j + n - i for n in neighbors[i]), "changed pricing phrase")
+        for d in (-1, 1):
+            k, neighbor = i + d, j + d
+            if 0 <= k < len(a):
+                check(
+                    0 <= neighbor < len(b)
+                    and a[k] == b[neighbor]
+                    and (not a[k].isalnum() or match.get(k) == neighbor),
+                    "the role of the number changed",
+                )
+                lo, hi = sorted((i, k))
+                check(
+                    source[x[lo].end() : x[hi].start()]
+                    == target[y[lo + j - i].end() : y[hi + j - i].start()],
+                    "the numeric boundary shifted",
+                )
+            else:
+                check(not 0 <= neighbor < len(b), "new content adjacent to a number")
+        out[j] = role
+    return out
+
+
+def reference_roles(plan):
+    links = defaultdict(dict)
+    active = plan.get("decision") or plan.get("reversal", {}).get("order")
+    if active:
+        for link in active["links"]:
+            addr = link["path"] + SEP + link["field"]
+            links[addr] = {r["index"]: r["role"] for r in link["roles"]}
+        return links
+    q = plan["quote"]
+    heads = plan["proof"]["projection"]["heads"]
+    observed = {e["id"]: e["observed"] for e in plan["proof"]["model"]["events"]}
+    for witness in q["links"]:
+        name = witness["path"]
+        if name not in q["included"]:
+            continue
+        field, first, last, word = witness["spans"][-1]
+        addr = name + SEP + field
+        source = observed[heads[addr]]
+        indexes = [
+            i for i, t in enumerate(split_words(source)) if t.span() == (first, last) and t[0] == word
+        ]
+        check(len(indexes) == 1 and indexes[0] not in links[addr], "missing original role")
+        links[addr][indexes[0]] = witness["role"]
+    return links
+
+
+def successor_list(model, commit, addr):
+    stages = [e for e in model["events"] if e.get("slot") == addr]
+    old = [i for i, e in enumerate(stages) if e["seq"] <= commit["seq"]]
+    check(old, "missing order origin")
+    return stages[old[-1] :]
+
+
+def price_number(row, role, policy, bps, scale):
+    if role == "quantity":
+        return Fraction(row["quantity"])
+    if role == "rate":
+        return scale * (
+            Fraction(bps, 10000) if policy == "rate" else Fraction(row["discount"], row["gross"])
+        )
+    return Fraction(row[role], 100)
+
+
+def verify_price_version(before, after, roles, info):
+    x = split_words(before)
+    y = split_words(after)
+    check(len(x) == len(y), "unexpected change to later text")
+    prior = info["previous"]
+    updated = info["result"]
+    cursor = 0
+    for i, role in sorted(roles.items()):
+        original = x[i][0]
+        actual = y[i][0]
+        amount = exact(original.replace(",", ""))
+        scale = 1 if amount < 1 and not str(before)[x[i].end() :].lstrip().startswith("%") else 100
+        check(
+            amount == price_number(prior, role, info["previousPolicy"], info["rateBps"], scale)
+            and exact(actual.replace(",", ""))
+            == price_number(updated, role, info["policy"], info["rateBps"], scale),
+            "incorrect revised price or quantity",
+        )
+        check(
+            x[i].start() >= cursor and re.fullmatch(r"\d+(?:,\d{3})*(?:\.\d+)?", actual),
+            "invalid number format",
+        )
+        cursor = x[i].end()
+
+    # Mask only the recognized tokens. Everything else, including native text
+    # whitespace, remains identical. The document checker verifies serialization.
+    def mask(text, tokens):
+        result = str(text)
+        for n in sorted(roles, reverse=True):
+            result = result[: tokens[n].start()] + "#" + result[tokens[n].end() :]
+        return result
+
+    check(mask(before, x) == mask(after, y), "later text was lost")
+
+
+def office_labels(raw, path, addresses):
+    """Read neighboring cell labels independently of numerical replay."""
+    ext = Path(path).suffix.lower()
+    with zipfile.ZipFile(io.BytesIO(raw)) as doc:
+        check(sum(x.file_size for x in doc.infolist()) <= 24 * 1024 * 1024, "Office evidence too large")
+
+        def xml(name):
+            part = doc.read(name)
+            check(b"<!DOCTYPE" not in part and b"\x00" not in part, "unsupported Office evidence")
+            return ET.fromstring(part)
+
+        if ext == ".docx":
+            text = [
+                x.text
+                for x in xml("word/document.xml").iter(
+                    "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}t"
+                )
+                if x.text
+            ]
+            labels = {}
+            for name in addresses:
+                n = int(name.split()[1]) - 1
+                if re.search(r"[A-Za-z]", text[n]):
+                    continue
+                prior = text[n - 1] if n else ""
+                if (
+                    prior
+                    and len(prior) < 90
+                    and not re.search(r"\d", prior)
+                    and re.search(r"[:=£$€\s]$", prior)
+                ):
+                    labels[name] = prior.casefold().strip()
+            return labels
+        ns = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
+        shared = []
+        if "xl/sharedStrings.xml" in doc.namelist():
+            for entry in xml("xl/sharedStrings.xml").iter(ns + "si"):
+                runs = entry.findall(ns + "t")
+                shared.append(runs[0].text if len(runs) == 1 else None)
+        table = {}
+        for name in doc.namelist():
+            if not re.fullmatch(r"xl/worksheets/sheet\d+\.xml", name):
+                continue
+            for cell in xml(name).iter(ns + "c"):
+                value = None
+                if cell.get("t") == "s":
+                    index = cell.findtext(ns + "v", "")
+                    if index.isdigit() and len(index) < 8 and int(index) < len(shared):
+                        value = shared[int(index)]
+                elif cell.get("t") == "inlineStr":
+                    value = cell.findtext(ns + "is/" + ns + "t")
+                if value:
+                    table[Path(name).stem + "!" + cell.get("r", "")] = value.casefold().strip()
+        labels = {}
+        for addr in addresses:
+            sheet, col, row = re.fullmatch(r"(sheet\d+!)([A-Z]+)(\d+)", addr).groups()
+            left = [
+                sheet + c + row
+                for c in reversed("ABCDEFGHIJKLMNOPQRSTUVWXYZ")
+                if len(col) == 1 and c < col
+            ]
+            above = [sheet + col + str(n) for n in range(int(row) - 1, max(0, int(row) - 12), -1)]
+            for scan in (left, above):
+                nearest = next((k for k in scan if k in table), None)
+                if nearest:
+                    labels[nearest] = table[nearest]
+        return labels
+
+
+def check_saved_copies(receipt, saves, model, source, roles, products, extra=()):
+    """Include linked-document changes even when no number had to move there."""
+    claims = defaultdict(dict)
+    paths = {addr.split(SEP)[0] for addr in roles}
+    existing = {}
+    for e in model["events"]:
+        if not e.get("slot"):
+            continue
+        path = e["path"]
+        old = existing.get(e["slot"])
+        value = e["observed"]
+        existing[e["slot"]] = value
+        if e["seq"] <= source["seq"]:
+            continue
+        if path in paths:
+            check(
+                cited_amounts(old, products) == cited_amounts(value, products),
+                "competing claim in a later order document",
+            )
+        if (path in paths or e["id"] in extra) and value is not None:
+            claims[e["seq"], path][e["field"]] = value
+    ordered = [(row["seq"], row["path"]) for row in saves]
+    check(
+        ordered == sorted(set(ordered)) and claims.keys() <= set(ordered),
+        "incomplete saved version evidence",
+    )
+    labels = {}
+    latest = dict(source["files"])
+    for row in saves:
+        name = row["path"]
+        office = name in paths and name.lower().endswith((".xlsx", ".docx"))
+        check(
+            source["seq"] < row["seq"] < receipt["prepare"]["seq"]
+            and (office or (row["seq"], name) in claims),
+            "invalid saved version",
+        )
+        origin = source["files"][name]
+        check(row["origin"] == origin and origin in receipt["objects"], "missing original order file")
+        latest[name] = row["hash"]
+        key = row["hash"]
+        fields = claims[row["seq"], row["path"]]
+        check(key in receipt["objects"], "missing intermediate file")
+        content = base64.b64decode(receipt["objects"][key], validate=True)
+        check(
+            len(content) <= 8 * 1024 * 1024
+            and hash_bytes(content) == key
+            and canonical(extract(content, row["path"], fields)[0]) == canonical(fields),
+            "intermediate file disagrees with the saved wording",
+        )
+        if office:
+            addresses = {addr.split(SEP)[1] for addr in roles if addr.split(SEP)[0] == name}
+            if name not in labels:
+                initial = base64.b64decode(receipt["objects"][origin], validate=True)
+                check(
+                    hash_bytes(initial) == origin and len(initial) <= 8 * 1024 * 1024,
+                    "wrong original Office file",
+                )
+                labels[name] = office_labels(initial, name, addresses)
+            check(office_labels(content, name, addresses) == labels[name], "changed order label")
+    for path in paths:
+        if path.lower().endswith((".xlsx", ".docx")):
+            check(latest[path] == receipt["prepare"]["before"][path], "missing Office version")
+
+
+def verify_decision(receipt, model, edits, heads, post, depth):
+    plan = receipt["prepare"]["plan"]
+    info = plan["decision"]
+    req = plan["request"]
+    check(depth < 8 and not plan["answers"], "too many successive order revisions")
+    check(
+        set(req) <= {"kind", "id", "quantity", "policy"} and ("quantity" in req or "policy" in req),
+        "unreported order instruction",
+    )
+    source = receipt["priorDecision"]
+    original = source["prepare"]["plan"]
+    event = source["commit"]
+    check(
+        event["seq"] < receipt["prepare"]["seq"]
+        and original["folder"] == plan["folder"]
+        and info["source"] == req["id"] == event["id"]
+        and info["digest"] == source["digest"],
+        "not the stated decision",
+    )
+    verify(source, info["digest"], depth + 1)
+    active = original.get("decision") or original.get("reversal", {}).get("order")
+    if active:
+        base = active
+        fixed = base["fixedCents"]
+        modes = base["modes"]
+        count = base["depth"] + 1
+    else:
+        check(
+            original["request"]["kind"] == "quote" and not original["quote"].get("inverse"),
+            "missing prior order",
+        )
+        base = original["quote"]
+        fixed = base["saved"][-1]["discount"]
+        modes = sorted(base["possibilities"].keys() | base.get("otherTerms", {}).keys())
+        count = 1
+    previous = base["result"]
+    mode = req.get("policy", base["policy"])
+    row = info["result"]
+    check(
+        mode in modes
+        and mode == info["policy"]
+        and info["depth"] == count <= 8
+        and info["previousPolicy"] == base["policy"]
+        and info["previous"] == previous
+        and info["modes"] == modes
+        and info["fixedCents"] == fixed
+        and info["currency"] == base["currency"]
+        and info["rateBps"] == base["rateBps"],
+        "revised terms disagree with the original receipt",
+    )
+    q = req.get("quantity", previous["quantity"])
+    check(type(q) is int and 1 <= q <= 1000000, "invalid quantity")
+    gross = q * previous["unit"]
+    cut = (
+        fixed
+        if mode == "fixed"
+        else int(nearest_cent(Fraction(gross * base["rateBps"], 1000000)) * 100)
+    )
+    check(
+        row != previous
+        and 0 <= cut <= gross <= 10**12
+        and row
+        == {
+            **previous,
+            "quantity": q,
+            "gross": gross,
+            "discount": cut,
+            "total": gross - cut + previous["fee"],
+        },
+        "unexpected revised total",
+    )
+    preserve = (
+        active["preserve"]
+        if active
+        else [{"path": x["path"], "field": x["field"]} for x in original["protected"]]
+    )
+    modified = {(x["path"], x["field"]) for x in plan["changes"]}
+    check(
+        info["preserve"] == preserve and not any((x["path"], x["field"]) in modified for x in preserve),
+        "a protected order field was changed",
+    )
+    roles = reference_roles(original)
+    links = {s["path"] + SEP + s["field"]: s for s in info["links"]}
+    check(
+        len(links) == len(info["links"]) and links.keys() == roles.keys(), "unreported order dependency"
+    )
+    # The graph at the earlier receipt must be a literal prefix of this one.
+    prefix = [e for e in model["events"] if e["seq"] <= event["seq"]]
+    past = original["proof"]["model"]["events"] + event["lineage"]
+    check(canonical(prefix) == canonical(past), "prior version evidence changed")
+    roots = set()
+    witnessed = defaultdict(dict)
+    products = product_labels(model, event, roles)
+    for addr, positions in roles.items():
+        entries = successor_list(model, event, addr)
+        check([e["id"] for e in entries] == links[addr]["versions"], "incorrect survival history")
+        for i, e in enumerate(entries):
+            x = e["observed"]
+            if i:
+                prior = entries[i - 1]
+                check(
+                    e.get("previous") == prior["id"] and e["observed"] is not None,
+                    "missing or disconnected order input",
+                )
+                if "expr" in e and not e.get("formula"):
+                    check(
+                        e.get("sameValue")
+                        and same(e["observed"], prior["observed"])
+                        and not isinstance(e["expr"], dict),
+                        "later calculation owns this value",
+                    )
+                positions = trace_positions(prior["observed"], x, positions, products)
+                check(prior.get("formula") == e.get("formula"), "changed formula")
+            key = e["id"]
+            if key in edits:
+                check(not e.get("formula"), "attempt to replace a formula")
+                roots.add(key)
+                alternate = edits[key]
+            else:
+                alternate = post[addr] if key == heads[addr] else x
+            if e.get("formula") and key != heads[addr]:
+                continue
+            verify_price_version(x, alternate, positions, info)
+        check(
+            links[addr]["roles"] == [{"index": i, "role": r} for i, r in sorted(positions.items())],
+            "wrong final position",
+        )
+        path, field = addr.split(SEP)
+        witnessed[path][field] = entries[-1]["observed"]
+    check(roots == edits.keys(), "unrelated intervention in a revised order")
+    check_saved_copies(receipt, info["saves"], model, event, roles, products)
+    for path, fields in witnessed.items():
+        key = plan["files"][path]
+        data = base64.b64decode(receipt["objects"][key], validate=True)
+        check(
+            hash_bytes(data) == key and canonical(extract(data, path, fields)[0]) == canonical(fields),
+            "missing live order evidence",
+        )
+    return {"depth": count, "policy": mode, "total_cents": row["total"]}
+
+
+def verify_transfers(receipt, model, edits, depth):
+    plan = receipt["prepare"]["plan"]
+    source = receipt["sourceRecovery"]
+    events = source["commit"]
+    original = source["prepare"]["plan"]
+    active = original.get("decision") or original.get("reversal", {}).get("order")
+    if resumed := plan["reversal"].get("order"):
+        check(active and plan["reversal"]["direct"] and depth < 8, "invalid order restoration")
+        verify(source, plan["reversal"]["digest"], depth + 1)
+        check(
+            resumed["depth"] == active["depth"] + 1 < 8
+            and resumed["policy"] == active["previousPolicy"]
+            and resumed["result"] == active["previous"]
+            and resumed["previousPolicy"] == active["policy"]
+            and resumed["previous"] == active["result"]
+            and all(
+                resumed[k] == active[k]
+                for k in ("currency", "modes", "fixedCents", "rateBps", "preserve")
+            )
+            and resumed["links"]
+            == [{k: x[k] for k in ("path", "field", "roles")} for x in active["links"]],
+            "reinstated terms differ from the prior order",
+        )
+    if not (original.get("quote") or active):
+        return
+    if not resumed and (active or not plan["reversal"]["direct"] or "saves" in plan["reversal"]):
+        verify(source, plan["reversal"]["digest"], depth)
+    prefix = [e for e in model["events"] if e["seq"] <= events["seq"]]
+    check(
+        canonical(prefix) == canonical(original["proof"]["model"]["events"] + events["lineage"]),
+        "reversed order origin differs",
+    )
+    names = {e["id"]: e for e in model["events"]}
+    roles = reference_roles(original)
+    products = product_labels(model, events, roles)
+    for addr, positions in roles.items():
+        # A change in a quantity-only sentence can veto even a price-only reversal.
+        versions = successor_list(model, events, addr)
+        for previous, live in zip(versions, versions[1:], strict=False):
+            check(
+                live["observed"] is not None and previous.get("formula") == live.get("formula"),
+                "missing field or changed worksheet rule in reversal",
+            )
+            if "expr" in live and not live.get("formula"):
+                check(
+                    live.get("sameValue")
+                    and same(previous["observed"], live["observed"])
+                    and not isinstance(live["expr"], dict),
+                    "later calculation owns this field",
+                )
+            positions = trace_positions(previous["observed"], live["observed"], positions, products)
+    expected = set()
+    for row in events["lineage"]:
+        if row.get("sameValue") or row.get("formula"):
+            continue
+        actual = row["observed"]
+        restored = names[row["previous"]]["observed"]
+        check(same(edits.get(row["id"]), restored), "incorrect original reversal")
+        stages = successor_list(model, events, row["slot"])
+        if len(stages) == 1:
+            continue
+        current = split_words(actual)
+        prior = split_words(restored)
+        check(len(current) == len(prior), "not a numeric order edit")
+        patch = {n: y[0] for n, (x, y) in enumerate(zip(current, prior, strict=True)) if x[0] != y[0]}
+        positions = roles.get(row["slot"]) or {n: "input" for n in patch}
+        for newer in stages[1:]:
+            after = newer["observed"]
+            new_positions = trace_positions(actual, after, positions, products)
+            move = dict(zip(sorted(positions), sorted(new_positions), strict=True))
+            patch = {move[i]: v for i, v in patch.items()}
+            actual = after
+            positions = new_positions
+            if not patch:
+                continue
+            tokens = split_words(after)
+            written = after
+            for i, v in sorted(patch.items(), reverse=True):
+                written = written[: tokens[i].start()] + v + written[tokens[i].end() :]
+            check(
+                same(edits.get(newer["id"]), written), "reversed text does not preserve newer wording"
+            )
+            expected.add(newer["id"])
+    recorded = plan["reversal"].get("transferred", [])
+    check(
+        expected == set(recorded) and len(recorded) == len(expected), "unreported transfer in reversal"
+    )
+    inputs = {
+        row["id"] for row in events["lineage"] if not row.get("sameValue") and not row.get("formula")
+    }
+    check(edits.keys() == inputs | expected, "unrelated intervention in an order reversal")
+    check_saved_copies(
+        receipt, plan["reversal"].get("saves", []), model, events, roles, products, expected
+    )
+
+
+def verify(receipt, pin=None, depth=0):
     check(receipt["schema"] == "unwind.receipt/1", "wrong receipt format")
     before, done = receipt["prepare"], receipt["commit"]
     check(before["kind"] == "prepare" and done["kind"] == "commit", "incorrect phases")
@@ -1530,6 +2211,13 @@ def verify(receipt, pin=None):
         canonical(effects) == canonical(plan["external"]) == canonical(proj["effects"]),
         "outside effects mismatch",
     )
+    have = {e.get("report") for e in effects}
+    previous_reports = [
+        {"label": e["label"], "report": e["report"], "recorded": real[e["report"]]}
+        for e in model.get("external", [])
+        if "report" in e and e["report"] not in have
+    ]
+    check(plan.get("earlierReports", []) == previous_reports, "wrong prior report history")
     prospective = {}
     if plan["request"].get("kind") == "proposal":
         prospective = check_offer(receipt, model, edit, changes)
@@ -1727,6 +2415,12 @@ def verify(receipt, pin=None):
         extras["alignment"] = alignment_check(receipt, changes, receipt["objects"])
     if plan["request"].get("kind") == "quote":
         extras["quote"] = quote_check(receipt, changes, heads, model)
+    if plan["request"].get("kind") == "revise":
+        extras["decision"] = verify_decision(receipt, model, edit, heads, post, depth)
+    else:
+        check("priorDecision" not in receipt and "decision" not in plan, "unexpected prior decision")
+    if "reversal" in plan:
+        verify_transfers(receipt, model, edit, depth)
     extras.update(reverse_report)
     check("lineage" in plan and "lineage" in done, "missing version records")
     if "lineage" in plan:

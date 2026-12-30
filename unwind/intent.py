@@ -192,6 +192,17 @@ def suggest(journal, description):
     text = normalize(description[:600])
     query, clauses = split(text)
     pair = literal_pair(query)
+    if any(s["kind"] == "commit" for s in journal.snapshots) and re.search(
+        r"\b(?:order|ordered|quote|quantity|discount|saving|rebate|percentage|fixed|flat|negotiated|price)\b|"
+        r"[$€£%]\s*(?:\d+(?:\.\d+)?\s*)?off\b|\bpercent\s+off\b",
+        text,
+        re.I,
+    ):
+        from .decisions import follow_up
+
+        later = follow_up(journal, text, pair, clauses)
+        if later:
+            return later
     if (
         1 <= len(journal.snapshots) <= 40
         and any(s.lower().endswith(".xlsx") for s in journal.current)

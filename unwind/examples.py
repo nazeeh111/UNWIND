@@ -950,7 +950,56 @@ def quote(j):
             )
 
 
+def rethink(j):
+    """A correction followed by an independent rewrite and a recorded assistant run."""
+    from .intent import quote_request
+    from .planner import apply_plan, preview
+
+    quote(j)
+    request = quote_request(j, "The quote had 42 instead of 24")["request"]
+    answers = {"quote.terms": 1}
+    apply_plan(j, request, answers, preview(j, request, answers)["approval"])
+    root = j.folder.path
+    edits(
+        root,
+        "Reply.eml",
+        {
+            "Body 2": (
+                "Thanks for your patience. We can supply 24 enamel mugs for a total of $324.00. "
+                "The side entrance is now open. Collect from Dock 42."
+            )
+        },
+    )
+    j.capture("Rewrote the note and added pickup instructions")
+    price = j.read("Costs.xlsx", "sheet1!B5")
+    put(root, "Forecast.json", '{"forecast":648,"packing":"Gold ribbon"}')
+    j.capture(
+        "Estimate two orders",
+        "Dispatch assistant",
+        expressions={slot("Forecast.json", "/forecast"): op("times", ref(price), 2)},
+        facts=[
+            {
+                "id": "shared.price",
+                "observed": "$648",
+                "expr": op("concat", "$", op("text", op("times", ref(price), 2))),
+            }
+        ],
+        external=[
+            {
+                "id": "forecast.shared",
+                "reads": [price, "shared.price"],
+                "label": "Estimate shared with supplier",
+                "report": "shared.price",
+                "status": "sent",
+                "simulated": True,
+                "next": "Check the supplier’s copy before sending a correction.",
+            }
+        ],
+    )
+
+
 EXAMPLES = {
+    "rethink": ("Changed my answer", rethink),
     "quote": ("Studio quote", quote),
     "packing": ("Print studio", packing),
     "dinner": (DINNER, dinner),

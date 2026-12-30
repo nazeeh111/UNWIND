@@ -29,6 +29,19 @@
     "outside_effects": 0,
     "byte_exact_reversal": true
   },
+  "rethink": {
+    "checked": true,
+    "decision": {
+      "depth": 1,
+      "policy": "fixed",
+      "total_cents": 29700
+    },
+    "files": 4,
+    "changes": 6,
+    "consistent_assignments": 1,
+    "outside_effects": 1,
+    "byte_exact_reversal": true
+  },
   "seating": {
     "checked": true,
     "files": 6,

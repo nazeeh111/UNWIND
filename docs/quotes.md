@@ -67,7 +67,7 @@ python3 -B -m unwind preview "$history" --reverse "RECEIPT_ID" > "$work/reverse.
 cat "$work/reverse.json"
 ```
 
-A reversal has its own approval. The [command guide](protocol.md) covers history and recovery. Full receipts may expose readable current and older document contents. Keep them private.
+After approval, [change the quantity or discount](decisions.md) from the receipt. A reversal has its own approval. The [command guide](protocol.md) covers history and recovery. Full receipts may expose readable current and older document contents. Keep them private.
 
 ## How the comparison works
 

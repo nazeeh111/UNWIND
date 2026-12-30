@@ -14,20 +14,20 @@ python3 -B scripts/proofs.py .work/evidence-run
 python3 -IB verify_receipt.py .work/evidence-run/seating.receipt.json
 ```
 
-Open `dist/UNWIND Preview.html` locally. The initial Studio quote should offer totals of $297 and $324. In Print studio, check the two packing options. The volunteer list should show eight records and one question about Eli. The checker should report 15 field changes in six files for the two-model case. The generated packet contains ten fictional receipts and a standalone reader. Use a fresh evidence destination each time.
+Open `dist/UNWIND Preview.html` locally. The initial Studio quote should offer totals of $297 and $324. In Print studio, check the two packing options. The volunteer list should show eight records and one question about Eli. The checker should report 15 field changes in six files for the two-model case. The generated packet contains eleven fictional receipts and a standalone reader. Use a fresh evidence destination each time.
 
 The suite skips the optional Mac protection tests until the native library exists. The build below supplies it. `-B` suppresses bytecode files. `-I` also isolates the checker from the project import path. The checker never opens a file mentioned inside a receipt.
 
 ## First-use checks
 
-The [command guide](protocol.md) walks through one full correction. [Safety notes](safety.md) cover scope, readable exports, recovery after interruption and when to stop. The examples can also be generated separately with `python3 -B -m unwind demo NEW_DIRECTORY --example NAME`. Available names are `quote`, `packing`, `dinner`, `moving`, `seating`, `harbor`, `roster`, `passes`, `kits` and `late`.
+The [command guide](protocol.md) walks through one full correction. [Safety notes](safety.md) cover scope, readable exports, recovery after interruption and when to stop. The examples can also be generated separately with `python3 -B -m unwind demo NEW_DIRECTORY --example NAME`. Available names are `quote`, `packing`, `rethink`, `dinner`, `moving`, `seating`, `harbor`, `roster`, `passes`, `kits` and `late`.
 
 A supported Python installation can build a wheel offline with a compatible uv release. A separate environment tests that the examples and data travel with the package. The wheel includes the CLI and Python engine. The independent verifier and native Mac library are distributed separately in the source project and Mac build, respectively.
 
 ```sh
 uv build --offline --wheel --out-dir .work/wheels
 python3 -m venv .work/clean
-.work/clean/bin/python -m pip install --no-index --no-deps .work/wheels/unwind_recovery-0.2.0-py3-none-any.whl
+.work/clean/bin/python -m pip install --no-index --no-deps .work/wheels/unwind_recovery-0.3.0-py3-none-any.whl
 .work/clean/bin/unwind --version
 ```
 
@@ -111,7 +111,22 @@ python3 -B research/quote_transfer.py
 python3 -B research/quote_twins.py
 ```
 
-Open `Start here.txt` in the generated folder. It contains three exercises. Each folder already includes the numbered earlier versions. No history has been prepared. For an example using only the runtime, `python3 -B -m unwind demo NEW_DIRECTORY --example packing` creates the workbook, quote and draft along with a journal of the saved files. See [the first-use guide](quotes.md).
+Open `Start here.txt` in the generated folder. It contains four exercises. Each folder already includes the numbered earlier versions. No history has been prepared. For an example using only the runtime, `python3 -B -m unwind demo NEW_DIRECTORY --example packing` creates the workbook, quote and draft along with a journal of the saved files. See [the first-use guide](quotes.md).
+
+## Revising a decision
+
+The alignment oracle uses only the standard library. The remaining three scripts use the Office authoring environment above. The transfer check also needs `soffice` on the command path. Each works on fresh fictional files under `.work/`.
+
+```sh
+python3 -B research/transport_oracle.py
+python3 -B research/decision_roundtrip.py
+python3 -B research/decision_paths.py
+python3 -B research/decision_transfer.py
+```
+
+Compare the generated reports with the [measured results](decisions.md#what-we-measured). The folder comparisons use the actual document bytes. The standalone verifier reads the receipts independently. The transfer case checks the supplied Word paragraphs, mail bytes, cells, formulas, price roles and reported advance. It also checks the $613 conflict. The original Excel file had empty result caches. After reversal, the harness checks the original bytes and uses LibreOffice to calculate the formulas.
+
+In **Changed my answer**, check $324 becoming $297. In the desktop app, apply it in the fictional example. Open **Change quantity or discount**. Enter 28 and compare $357 with $378. Choose 10% off and look for a local forecast of $756. Reverse that decision and check the $297 quote and $594 forecast.
 
 ## Local model observations
 

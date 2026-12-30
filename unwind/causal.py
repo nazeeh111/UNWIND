@@ -345,6 +345,10 @@ def validate(data):
             type(e.get("label")) is str and type(e.get("reads")) is list and set(e["reads"]) <= visited,
             "External record has missing evidence.",
         )
+        require(
+            "comparison" not in e and ("report" not in e or e["report"] in e["reads"]),
+            "A reported result needs a recorded read.",
+        )
 
 
 def components(d, predicates, fields=()):
@@ -631,7 +635,17 @@ def solve(data, interventions, answers=None):
     for effect in data.get("external", []):
         hits = [k for k in effect["reads"] if k in affected]
         if hits or not effect["reads"]:
-            effects.append({**effect, "affectedReads": hits})
+            entry = {**effect, "affectedReads": hits}
+            if "report" in effect:
+                key = effect["report"]
+                values = evidence.possible(alt[key])
+                certain = len(values) == 1 and d.bad not in values
+                entry["comparison"] = {
+                    "recorded": d.value[real[key]],
+                    "certain": certain,
+                    "recalculated": d.value[next(iter(values))] if certain else None,
+                }
+            effects.append(entry)
     question = None
     if unresolved:
         score = choose_question(d, checks.values(), unresolved, known)

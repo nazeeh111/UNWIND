@@ -199,6 +199,17 @@ async function render(readOnly = false) {
       assert.match(text(), /72 art prints at \$20 each come to \$1152/);
       assert.match(text(), /Studio 96/);
       assert.equal($$('.file').length, 3);
+      await click('space', 'rethink');
+      assert.match(text(), /Revise the order/);
+      assert.match(text(), /324\.00 → \$297\.00/);
+      assert.match(text(), /The side entrance is now open/);
+      assert.match(text(), /Estimate shared with supplier/);
+      assert.match(text(), /Recorded · stays as it was.*\$648.*With these corrections.*\$594/);
+      assert.equal($$('.file').length, 4);
+      await click('tab', 'reason');
+      assert.match(text(), /From the last approval to today/);
+      assert.match(text(), /2 versions checked/);
+      assert(!$('[data-act=model]'));
       await click('space', 'roster');
       assert.match(text(), /Which email belongs to Eli Glass/);
       assert.equal($$('.pairrow').length, 8);
@@ -256,6 +267,60 @@ async function render(readOnly = false) {
       await click('apply');
       assert.deepEqual(folderHash(target), source);
       log('App — saved quote versions, both deals, preserved coincidence and byte-exact reversal');
+      await click('demo', 'rethink');
+      const previous = folderHash(target);
+      assert.match(text(), /324\.00 → \$297\.00/);
+      assert.match(text(), /The side entrance is now open/);
+      assert(!$('[data-act=pin]'));
+      await click('reviewAll');
+      await click('apply');
+      assert.match(text(), /Recovery recorded/);
+      assert.equal(JSON.parse(fs.readFileSync(path.join(target, 'Forecast.json'))).forecast, 594);
+      const latestReply = path.join(target, 'Reply.eml');
+      fs.writeFileSync(
+        latestReply,
+        fs.readFileSync(latestReply, 'utf8').replace('Thanks for your patience.', 'Thank you for waiting.'),
+      );
+      const fixed = folderHash(target);
+      assert.notDeepEqual(fixed, previous);
+      await click('reviseOrder');
+      assert.match(sheet.textContent, /Include your latest edits/);
+      assert.match(sheet.textContent, /Reply.eml/);
+      await click('close');
+      assert.deepEqual(folderHash(target), fixed);
+      await click('reviseOrder');
+      await click('saveRecent', 'reviseOrder');
+      assert.deepEqual(folderHash(target), fixed);
+      assert.match(sheet.textContent, /Current order · \$63\.00 off\$297\.00/);
+      assert.match(sheet.textContent, /Preview · 10% off\$324\.00/);
+      const quantity = $('#revisedCount');
+      const countChange = (value) => {
+        quantity.value = value;
+        quantity.dispatchEvent(new document.defaultView.Event('input', { bubbles: true }));
+      };
+      countChange('3');
+      assert.match(sheet.textContent, /Saving exceeds subtotal/);
+      assert($('[data-act=revisePolicy][data-val=fixed]').hasAttribute('disabled'));
+      countChange('28');
+      assert.match(sheet.textContent, /Preview · 10% off\$378\.00/);
+      assert.match(sheet.textContent, /Preview · \$63\.00 off\$357\.00/);
+      await click('revisePolicy', 'rate');
+      assert.match(text(), /297\.00 → \$378\.00/);
+      assert.match(text(), /Thank you for waiting/);
+      assert.match(text(), /Recorded earlier · \$648/);
+      assert.deepEqual(folderHash(target), fixed);
+      await click('reviewAll');
+      await click('apply');
+      assert.equal(JSON.parse(fs.readFileSync(path.join(target, 'Forecast.json'))).forecast, 756);
+      assert.match(
+        fs.readFileSync(path.join(target, 'Reply.eml'), 'utf8'),
+        /28 enamel mugs for a total of \$378\.00\. The side entrance/,
+      );
+      await click('reverse');
+      await click('reviewAll');
+      await click('apply');
+      assert.deepEqual(folderHash(target), fixed);
+      log('App — amended the agreement, revised again, followed a recorded forecast and reversed');
       await click('demo', 'dinner');
     }
     assert.match(text(), /11 vases/);
@@ -287,7 +352,9 @@ async function render(readOnly = false) {
       await click('close');
       await click('search');
       assert.match(text(), /11 vases/);
-      log('Tour — CSP hashes, ten cases, price ambiguity, inverse quantity, partial and complete matching');
+      log(
+        'Tour — CSP hashes, eleven cases, price ambiguity, inverse quantity, partial and complete matching',
+      );
       return;
     }
     await click('correctPast');

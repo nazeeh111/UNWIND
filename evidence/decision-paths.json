@@ -1,0 +1,119 @@
+{
+  "scope": "Designed pairs. Each compares agreeing initially with changing the answer after a human rewrite and two recorded computations. Only folder bytes are compared. Journals and a simulated sent estimate remain different.",
+  "comparisons": 24,
+  "folders_byte_identical": 24,
+  "matching_current_files": 120,
+  "receipts_verified": 24,
+  "reversals_byte_identical": 24,
+  "simulated_prior_effects_flagged": 24,
+  "pairs": [
+    {
+      "case": 1,
+      "layout": "folders",
+      "price_cents": {
+        "fixed": 21945,
+        "rate": 30523
+      },
+      "matches": 2
+    },
+    {
+      "case": 2,
+      "layout": "folders",
+      "price_cents": {
+        "fixed": 19250,
+        "rate": 32156
+      },
+      "matches": 2
+    },
+    {
+      "case": 3,
+      "layout": "folders",
+      "price_cents": {
+        "fixed": 22275,
+        "rate": 34931
+      },
+      "matches": 2
+    },
+    {
+      "case": 4,
+      "layout": "folders",
+      "price_cents": {
+        "fixed": 12960,
+        "rate": 31104
+      },
+      "matches": 2
+    },
+    {
+      "case": 5,
+      "layout": "loose",
+      "price_cents": {
+        "fixed": 28875,
+        "rate": 34891
+      },
+      "matches": 2
+    },
+    {
+      "case": 6,
+      "layout": "loose",
+      "price_cents": {
+        "fixed": 101210,
+        "rate": 103827
+      },
+      "matches": 2
+    },
+    {
+      "case": 7,
+      "layout": "loose",
+      "price_cents": {
+        "fixed": 47200,
+        "rate": 68400
+      },
+      "matches": 2
+    },
+    {
+      "case": 8,
+      "layout": "loose",
+      "price_cents": {
+        "fixed": 26520,
+        "rate": 37536
+      },
+      "matches": 2
+    },
+    {
+      "case": 9,
+      "layout": "staggered",
+      "price_cents": {
+        "fixed": 28350,
+        "rate": 37800
+      },
+      "matches": 2
+    },
+    {
+      "case": 10,
+      "layout": "staggered",
+      "price_cents": {
+        "fixed": 50880,
+        "rate": 59360
+      },
+      "matches": 2
+    },
+    {
+      "case": 11,
+      "layout": "staggered",
+      "price_cents": {
+        "fixed": 25200,
+        "rate": 40950
+      },
+      "matches": 2
+    },
+    {
+      "case": 12,
+      "layout": "staggered",
+      "price_cents": {
+        "fixed": 103840,
+        "rate": 131688
+      },
+      "matches": 2
+    }
+  ]
+}

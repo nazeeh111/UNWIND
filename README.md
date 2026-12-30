@@ -6,7 +6,9 @@ A quote says 42 mugs. It should say 24. Since that typo, you’ve negotiated a $
 
 **$297 if the saving was fixed. $324 if it was 10%.** Both deals explain every saved price. UNWIND asks which agreement you made, previews the changes across your quote, spreadsheet and draft, and leaves the dock number and later edits alone. You can install it after the mistake.
 
-**Local research preview · 0.2.0.** A Mac app and an open Python engine for selective recovery across files and cooperating assistants. No cloud account, model download or background service is required. Start with the examples or a separate copy of your folder. Recovery is limited to supported formats and evidence. A sent message or completed payment stays outside the repair.
+**Changed your answer?** Suppose you chose 10%, rewrote the draft and let an assistant estimate two orders. You find out the saving was fixed. [Revise that decision](docs/decisions.md) to bring the quote from $324 to $297 and the forecast from $648 to $594. Keep the new wording. See the earlier shared estimate separately.
+
+**Local research preview · 0.3.0.** A Mac app and an open Python engine for selective recovery across files and cooperating assistants. No cloud account, model download or background service is required. Start with the examples or a separate copy of your folder. Recovery is limited to supported formats and evidence. A sent message or completed payment stays outside the repair.
 
 [Recover an order from saved copies](docs/quotes.md) · [Inspect the results](docs/research.md) · [Reproduce the tests](docs/reproduce.md) · [Agent protocol](docs/protocol.md)
 
@@ -18,11 +20,12 @@ From a checkout with Python 3.11 or newer, run
 python3 -B scripts/tour.py
 ```
 
-Open **dist/UNWIND Preview.html**. The single file contains ten interactive cases computed by the engine. It is read-only and makes no network requests. Changing a choice switches to the corresponding precomputed result.
+Open **dist/UNWIND Preview.html**. The single file contains eleven interactive cases computed by the engine. It is read-only and makes no network requests. Changing a choice switches to the corresponding precomputed result.
 
 | Try this case | What to look for |
 | --- | --- |
 | Studio quote | Keep the later discount. One answer separates two prices that fit every saved version. Check the separate 42 sleeves. |
+| Changed my answer | Correct an earlier decision across four files. Check the draft’s new pickup instructions and compare the local forecast with the simulated estimate already shared. |
 | Print studio | The quantity comes from a formula. Six tubes of twelve and eight tubes of nine give the same price. Choose which input to change. |
 | Volunteer mix-up | A column was sorted on its own. No clean copy exists. Six owners are identifiable, but only five rows can safely move yet. |
 | Trip passes | Answer one question about Dev. Either answer settles five rows. Asking about Cara would settle two. |
@@ -41,7 +44,7 @@ Build on Apple silicon with the macOS SDK, Swift and the **python.org CPython 3.
 make app
 ```
 
-Open **dist/UNWIND.app** in Finder. This is a locally signed build without Apple notarization. The first launch opens a fictional studio order. Try a change there, open its receipt, then preview its reversal. The app never installs a background service.
+Open **dist/UNWIND.app** in Finder. This is a locally signed build without Apple notarization. The first launch opens a fictional studio order. Try a change there, open its receipt, then compare **Change quantity or discount** with **Preview reversal**. The app never installs a background service.
 
 For your own work, choose **Add a folder**. Select a small local folder of copies. You can bring ordered earlier folders, use numbered copies such as `Offer v1.docx` beside `Offer.docx`, or read local Git revisions. Without any earlier version, try a direct correction, a worksheet with formulas or two related CSV exports. Save and close other editors before applying. The history watcher is optional and runs only while the app is open.
 
@@ -73,13 +76,16 @@ An approval fingerprint is a consistency check. It does not authenticate the per
 
 ## Inspect the evidence
 
+[One test](evidence/decision-paths.json) compares getting the agreement right initially with revising it after a rewrite and two recorded assistant computations. All 24 designed comparisons matched every byte of the resulting folders. The records of what happened still differ. [Read the method and limits](docs/decisions.md#what-we-measured).
+
+
 ```sh
 make test
 python3 -B scripts/proofs.py .work/my-evidence
 python3 -IB verify_receipt.py .work/my-evidence/seating.receipt.json
 ```
 
-Use a new destination for each evidence packet. Open its README for ten verification commands with fingerprints. The checker uses only the Python standard library and imports no UNWIND code. For your own receipt, keep the digest shown at completion separately and check it with `--expect`. Full exports contain readable private information.
+Use a new destination for each evidence packet. Open its README for eleven verification commands with fingerprints. The checker uses only the Python standard library and imports no UNWIND code. For your own receipt, keep the digest shown at completion separately and check it with `--expect`. Full exports contain readable private information.
 
 In [12 pairs of deliberately indistinguishable orders](evidence/quote-twins.json), only the owner's answer distinguished the desired prices. All 24 runs matched the intended visible documents and reversed byte for byte. A single unconditional answer could succeed on at most half of this balanced test. In a [separate workbook check](evidence/quote-transfer.json), the price stayed the same across two packing choices. LibreOffice recalculated the preserved formulas after the saved results were cleared. The [first-use evaluation](docs/quotes.md#what-the-results-establish) describes both the successful checks and the failures that drove revisions.
 

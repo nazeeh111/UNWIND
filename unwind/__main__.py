@@ -91,6 +91,10 @@ def run(args=None):
         "--answers", default="{}", help="one displayed question key and zero-based option index as JSON"
     )
     p.add_argument("--detail", action="store_true")
+    p = scoped("revise", "correct a completed quote while preserving subsequent work")
+    p.add_argument("receipt")
+    p.add_argument("--quantity", type=int)
+    p.add_argument("--policy", choices=("rate", "fixed"))
     p = scoped("find", "find likely changes from a description")
     p.add_argument("query", nargs="?", default="")
     p.add_argument(
@@ -231,6 +235,11 @@ def run(args=None):
 
             request = quote_request(j, ns.description)["request"]
             return preview(j, request, json.loads(ns.answers), ns.detail)
+        if c == "revise":
+            fields = {
+                k: v for k, v in (("quantity", ns.quantity), ("policy", ns.policy)) if v is not None
+            }
+            return preview(j, {"kind": "revise", "id": ns.receipt, **fields})
         if c == "describe":
             from .intent import suggest
 

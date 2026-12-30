@@ -26,6 +26,7 @@ evidence:
 	$(RUN) research/matching_oracle.py
 	$(RUN) research/one_answer.py
 	$(RUN) research/quote_oracle.py
+	$(RUN) research/transport_oracle.py
 	$(RUN) research/inverse_oracle.py
 	$(RUN) research/recourse_oracle.py
 	$(RUN) research/benchmark.py

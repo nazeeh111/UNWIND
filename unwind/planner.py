@@ -153,7 +153,7 @@ def typed(observed, value):
     return value
 
 
-def compile_request(journal, request):
+def compile_request(journal, request, transfers=None):
     data = copy.deepcopy(journal.record())
     events = data["events"]
     by_id = {e["id"]: e for e in events}
@@ -166,6 +166,17 @@ def compile_request(journal, request):
         require(commit and commit["kind"] == "commit", "No completed recovery with that receipt.")
         items = [{"event": e["id"]} for e in commit["events"] if not by_id[e["id"]].get("formula")]
         require(items, "No visible changes to reverse.")
+        from .decisions import carry_back
+
+        source = journal.log[commit["seq"] - 2]["plan"]
+        if source.get("quote") or source.get("decision") or source.get("reversal", {}).get("order"):
+            require(
+                set(request) == {"kind", "id"}, "Review the complete order reversal before applying it."
+            )
+        extras, transferred = carry_back(journal, commit, by_id)
+        items.extend(extras)
+        if transfers is not None:
+            transfers.update(transferred)
     else:
         require(kind in ("undo", "fix"), "Unknown kind of repair.")
         items = request.get("items", [request])
@@ -181,7 +192,9 @@ def compile_request(journal, request):
             "This change cannot be selected.",
         )
         require(not e.get("formula"), "Choose the input instead of the formula result.")
-        if kind == "fix":
+        if kind == "reverse" and "value" in item:
+            value = item["value"]
+        elif kind == "fix":
             if e.get("sheetNumber"):
                 from .sheets import number
 
@@ -428,10 +441,14 @@ def summarize(data, result, roots, generated):
     return steps, kept
 
 
-def make_plan(journal, request, answers=None):
+def make_plan(journal, request, answers=None, *, aliases=(), numeric_sources=None):
     require(not journal.pending, "Resolve the interrupted repair before previewing.")
     answers = answers or {}
     docs = journal.verify_current()
+    if request.get("kind") == "revise":
+        from .decisions import build
+
+        return build(journal, request, answers, docs, make_plan)
     if request.get("kind") == "quote":
         from .quotation import build
 
@@ -441,6 +458,7 @@ def make_plan(journal, request, answers=None):
 
         return build(journal, request, answers, docs, make_plan)
     proposal = None
+    transfers = {}
     if request.get("kind") == "proposal":
         from .proposals import compile_offer
 
@@ -474,7 +492,7 @@ def make_plan(journal, request, answers=None):
                 "conflicts": [],
             }, {}
     else:
-        data, interventions, roots, generated = compile_request(journal, request)
+        data, interventions, roots, generated = compile_request(journal, request, transfers)
     result = solve(data, interventions, answers)
     events = {e["id"]: e for e in data["events"]}
     steps, kept = summarize(data, result, roots, generated)
@@ -540,7 +558,12 @@ def make_plan(journal, request, answers=None):
         errors.append("Unresolved keep request. Check " + ", ".join(request["unresolved"]) + ".")
     for path, values in sorted(patches.items()):
         try:
-            replacements[path] = docs[path].patch(values)
+            reference = None
+            if numeric_sources and path in numeric_sources and docs[path].numbers & values.keys():
+                from .documents import parse
+
+                reference = parse(path, journal.blob(numeric_sources[path]))
+            replacements[path] = docs[path].patch(values, reference=reference)
             journal.folder.read(path, writable=True)
         except (OSError, Stop, UnicodeError) as err:
             errors.append(f"{path} — {err}")
@@ -655,6 +678,25 @@ def make_plan(journal, request, answers=None):
             "digest": seal(original),
             "direct": journal.head == seal(original),
         }
+        if plan["reversal"]["direct"]:
+            from .decisions import restored
+
+            resume = restored(journal.log[original["seq"] - 2]["plan"])
+            if resume:
+                plan["reversal"]["order"] = resume
+        if transfers:
+            plan["reversal"].update(transfers)
+            for item in steps + changes:
+                if item["id"] in transfers.get("transferred", []):
+                    item["reason"] = "Restored numbers inside the later wording"
+    compared = {effect.get("report") for effect in result["effects"]}
+    earlier = [
+        {"label": e["label"], "report": e["report"], "recorded": events[e["report"]]["observed"]}
+        for e in data.get("external", [])
+        if "report" in e and e["report"] not in compared
+    ]
+    if earlier:
+        plan["earlierReports"] = earlier
     local_messages = sorted(name for name in replacements if docs[name].local_message)
     if local_messages:
         plan["localMessages"] = local_messages
@@ -672,7 +714,7 @@ def make_plan(journal, request, answers=None):
         if choices["inputs"]:
             plan["flexible"] = choices
     if ready:
-        plan["lineage"], plan["introduced"] = compile_lineage(journal, plan)
+        plan["lineage"], plan["introduced"] = compile_lineage(journal, plan, aliases)
     return plan, replacements
 
 
@@ -710,14 +752,27 @@ def receipt(journal, repair, include_bytes=False):
     )
     result = {"schema": "unwind.receipt/1", "prepare": prep, "commit": done, "digest": seal(done)}
     if include_bytes:
+        if prep["plan"].get("decision"):
+            original = prep["plan"]["decision"]["source"]
+            result["priorDecision"] = receipt(journal, original, True)
         if prep["plan"].get("reversal"):
             previous = prep["plan"]["reversal"]["id"]
-            # Include exactly one preceding transaction, even for reversal of a reversal.
-            result["sourceRecovery"] = {
-                phase: next(r for r in journal.log if r.get("id") == previous and r["kind"] == phase)
-                for phase in ("prepare", "commit")
-            }
+            if "saves" in prep["plan"]["reversal"]:
+                result["sourceRecovery"] = receipt(journal, previous, True)
+            else:
+                # Ordinary reversals need only the preceding transaction.
+                result["sourceRecovery"] = {
+                    phase: next(
+                        r for r in journal.log if r.get("id") == previous and r["kind"] == phase
+                    )
+                    for phase in ("prepare", "commit")
+                }
         hashes = {prep[key][n] for key in ["before", "after"] for n in prep["stages"]}
+        for scope in ("decision", "reversal"):
+            for row in prep["plan"].get(scope, {}).get("saves", []):
+                hashes.update((row["hash"],row["origin"]))
+        for item in prep["plan"].get("decision", {}).get("links", []):
+            hashes.add(prep["before"][item["path"]])
         for row in prep["plan"].get("quote", {}).get("sources", []):
             hashes.update(row["files"].values())
         for witness in prep["plan"].get("proposal", {}).get("sources", []):

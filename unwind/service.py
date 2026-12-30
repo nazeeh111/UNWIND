@@ -269,6 +269,7 @@ def dispatch(base, msg):
                     pass
             return {
                 **state(j),
+                **({"recentEdits": j.recent_edits()} if msg.get("compare") else {}),
                 **example,
                 "historyPath": str(path),
                 "id": name,
@@ -308,7 +309,11 @@ def dispatch(base, msg):
                 "suggestion": suggestion,
             }
         if cmd == "capture":
-            event = j.capture(msg.get("label", "").strip() or "Saved changes", "On this Mac")
+            event = j.capture(
+                msg.get("label", "").strip() or "Saved changes",
+                "On this Mac",
+                expected_capture=msg.get("expectedCapture"),
+            )
             return {"captured": bool(event), "head": j.head}
         if cmd == "observation":
             from .agent import observe
@@ -337,8 +342,12 @@ def dispatch(base, msg):
             r = j.resolve(msg["id"], msg["action"], msg.get("approval"))
             return {"id": msg["id"], "state": r["kind"]}
         if cmd == "receipt":
+            from .decisions import latest
+
             r = receipt(j, msg["id"])
+            active = latest(j)
             return {
+                "editableOrder": active[1] if active and active[0] == msg["id"] else None,
                 "id": r["commit"]["id"],
                 "time": r["commit"]["time"],
                 "digest": r["digest"],

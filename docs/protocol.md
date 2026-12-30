@@ -43,7 +43,21 @@ Reversal has its own preview and approval. It is evaluated against today’s fil
 
 The [first-use guide](quotes.md) covers price ambiguity, single-input corrections and exact reversal. `quote HISTORY DESCRIPTION` returns a full preview. `describe` can also identify a quote intervention from an ordinary correction. Choose the displayed zero-based option with `--answers`. Under `quote.inputs` the options refer to distinct editable inputs that reach the requested quantity. Under `quote.terms` the alternatives refer to monetary agreements. An unresolved question has no approval. Some secondary links can remain explicitly on hold when other changes are ready.
 
-The `quote` section includes the price stages, file observations, supporting number spans, per-question comparisons, omitted values and any inverse alternatives. Amounts are integer cents. `rateBps` is in hundredths of a percentage point. The `localMessages` list identifies changed local mail files whose delivery status is unknown. A full export includes supporting older documents. Treat it as private.
+The `quote` section includes the price stages, file observations, supporting number spans, per-question comparisons, omitted values and any inverse alternatives. Amounts are integer cents. `rateBps` is in hundredths of a percentage point. The `localMessages` list identifies changed local mail files whose delivery status is unknown. If the description specifies the agreement, `possibilities` contains only the permitted choice for that preview. `otherTerms` can retain a price that also fit the files for a future, separately authorized decision. A full export includes supporting older documents. Treat it as private.
+
+## Revising a recovery
+
+Use the latest active order receipt for that history. For a fictional order with later work already saved, use `python3 -B -m unwind demo NEW_DIRECTORY --example rethink`. Read `status` to find the receipt ID. If you edited actual documents after approval, use `capture` to save the latest files before comparing.
+
+```sh
+python3 -B -m unwind status HISTORY
+python3 -B -m unwind revise HISTORY RECEIPT_ID --policy fixed
+python3 -B -m unwind revise HISTORY RECEIPT_ID --quantity 28 --policy rate
+```
+
+These are alternative previews. Omitted terms retain the current agreement. Use the standard `apply` and `receipt --bytes` steps above. For the local pipe the request has `kind` set to `revise`, `id` set to the receipt ID, and either `quantity`, `policy` or both. The `decision` result includes earlier and proposed prices in cents, the parent digest, protected fields, linked versions, and hashes for saved edits. A prepared decision has its own approval. A full export includes `priorDecision` so the independent checker can trace the result to the original prices. A direct reversal that restores an eligible order can become the new active receipt.
+
+A writer can name a recorded result with the optional `report` field on an outside effect. The value must be an event ID included in `reads`. The engine derives `comparison`. It contains the historical `recorded` value and a `recalculated` value only when `certain` is true, meaning all retained histories agree and evaluation succeeded. An earlier report outside the newly affected versions can still appear under `earlierReports`. This operation never invokes the writer or resends anything. [Follow an example](decisions.md).
 
 ## Bring your own history
 

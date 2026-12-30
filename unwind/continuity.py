@@ -10,7 +10,7 @@ from . import require
 from .causal import edges, ref, solve
 
 
-def compile_lineage(journal, plan):
+def compile_lineage(journal, plan, aliases=()):
     proof = plan["proof"]
     trace = proof["model"]
     heads = proof["projection"]["heads"]
@@ -82,6 +82,8 @@ def compile_lineage(journal, plan):
             item["contract"] = contract
         if e.get("formula"):
             item["formula"] = e["formula"]
+        if e.get("sheetNumber"):
+            item["sheetNumber"] = True
         events.append(item)
         return ref(identifier)
 
@@ -122,6 +124,10 @@ def compile_lineage(journal, plan):
         expr = e.get("expr", e["observed"])
         if k in edits:
             expression = rewrite(edits[k], mapping)
+        elif k in aliases and not e.get("formula") and not edges(e.get("expr")):
+            # An unchanged agreed input still belongs to the new order.
+            # Rebind future readers at approval and leave past ones alone.
+            expression = e["observed"]
         elif edges(expr) & mapping.keys():
             if "contract" in e and e["id"] in changed:
                 expression = rewrite(e["contract"]["expr"], mapping)

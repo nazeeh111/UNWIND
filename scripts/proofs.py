@@ -21,6 +21,10 @@ from unwind.planner import apply_plan, catalog, consider, preview, receipt
 
 
 def select(j, kind):
+    if kind == "rethink":
+        from unwind.intent import suggest
+
+        return suggest(j, "The discount was $63 off.")["request"], {}
     if kind == "packing":
         from unwind.intent import quote_request
 
@@ -90,6 +94,7 @@ def run(target):
     for kind in (
         "quote",
         "packing",
+        "rethink",
         "seating",
         "kits",
         "late",

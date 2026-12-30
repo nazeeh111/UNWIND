@@ -1,0 +1,18 @@
+{
+  "alphabet": [
+    "24",
+    "box"
+  ],
+  "max_length": 5,
+  "pairs": 3969,
+  "alignments": 17441,
+  "multiple_alignments": 3140,
+  "positions": 16254,
+  "never_matched": 2692,
+  "forced": 3426,
+  "ambiguous": 10136,
+  "matched_in_some_but_not_all": 7498,
+  "single_matching_token_yet_ambiguous": 2562,
+  "engine_disagreements": 0,
+  "checker_disagreements": 0
+}

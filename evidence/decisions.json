@@ -1,0 +1,74 @@
+[
+  {
+    "case": "brass",
+    "policy": "fixed",
+    "from_dollars": 2100,
+    "to_dollars": 1950,
+    "changed_fields": 5,
+    "later_wording_exact": true,
+    "independent_check": true,
+    "stale_approval_stopped": true,
+    "byte_exact_reversal": true,
+    "verified_after_retry": true
+  },
+  {
+    "case": "brass",
+    "policy": "rate",
+    "from_dollars": 1950,
+    "to_dollars": 2100,
+    "changed_fields": 5,
+    "later_wording_exact": true,
+    "independent_check": true,
+    "stale_approval_stopped": true,
+    "byte_exact_reversal": true,
+    "verified_after_retry": true
+  },
+  {
+    "case": "trays",
+    "policy": "fixed",
+    "from_dollars": 810,
+    "to_dollars": 780,
+    "changed_fields": 5,
+    "later_wording_exact": true,
+    "independent_check": true,
+    "stale_approval_stopped": true,
+    "byte_exact_reversal": true,
+    "verified_after_retry": true
+  },
+  {
+    "case": "trays",
+    "policy": "rate",
+    "from_dollars": 780,
+    "to_dollars": 810,
+    "changed_fields": 5,
+    "later_wording_exact": true,
+    "independent_check": true,
+    "stale_approval_stopped": true,
+    "byte_exact_reversal": true,
+    "verified_after_retry": true
+  },
+  {
+    "case": "lights",
+    "policy": "fixed",
+    "from_dollars": 900,
+    "to_dollars": 880,
+    "changed_fields": 6,
+    "later_wording_exact": true,
+    "independent_check": true,
+    "stale_approval_stopped": true,
+    "byte_exact_reversal": true,
+    "verified_after_retry": true
+  },
+  {
+    "case": "lights",
+    "policy": "rate",
+    "from_dollars": 880,
+    "to_dollars": 900,
+    "changed_fields": 6,
+    "later_wording_exact": true,
+    "independent_check": true,
+    "stale_approval_stopped": true,
+    "byte_exact_reversal": true,
+    "verified_after_retry": true
+  }
+]

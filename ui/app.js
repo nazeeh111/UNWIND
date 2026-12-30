@@ -5,6 +5,7 @@
     sheet = $('#sheet'),
     notice = $('#status');
   const demoPrompts = {
+    rethink: 'The discount was $63 off.',
     packing: 'We ordered 72 prints, not 96. Keep the negotiated percentage.',
     quote: 'I put 42 mugs instead of 24 on the quote. Keep the negotiated discount.',
     late: 'I corrected the attendance to 48. Don’t let a late assistant put 84 back.',
@@ -196,7 +197,7 @@
     </nav>
     <nav aria-label="Folders"><div class="navLabel">${tour ? 'Explore examples' : 'Folders'}</div>${spaces}
     ${tour ? '' : button('connect', icon('plus') + 'Add a folder', '', 'add')}</nav>
-    ${tour ? '' : `<nav aria-label="Try a fresh example"><div class="navLabel">Try a fresh example</div>${nav('demo', 'path', 'Studio quote', 'quote')}${nav('demo', 'sheet', 'Print studio', 'packing')}${nav('demo', 'path', 'Volunteer mix-up', 'roster')}${nav('demo', 'path', 'Trip passes', 'passes')}${nav('demo', 'path', 'Art club order', 'kits')}${nav('demo', 'agent', 'Late assistant', 'late')}${nav('demo', 'undo', 'Birthday dinner', 'dinner')}${nav('demo', 'undo', 'Moving day', 'moving')}${nav('demo', 'undo', 'AI seating plan', 'seating')}${nav('demo', 'undo', 'Ferry pickup', 'harbor')}</nav>`}
+    ${tour ? '' : `<nav aria-label="Try a fresh example"><div class="navLabel">Try a fresh example</div>${nav('demo', 'path', 'Studio quote', 'quote')}${nav('demo', 'sheet', 'Print studio', 'packing')}${nav('demo', 'undo', 'Changed my answer', 'rethink')}${nav('demo', 'path', 'Volunteer mix-up', 'roster')}${nav('demo', 'path', 'Trip passes', 'passes')}${nav('demo', 'path', 'Art club order', 'kits')}${nav('demo', 'agent', 'Late assistant', 'late')}${nav('demo', 'undo', 'Birthday dinner', 'dinner')}${nav('demo', 'undo', 'Moving day', 'moving')}${nav('demo', 'undo', 'AI seating plan', 'seating')}${nav('demo', 'undo', 'Ferry pickup', 'harbor')}</nav>`}
     <footer>${ws.protected ? nav('lock', 'shield', 'Lock history') : ''}${nav('help', 'help', 'How it works', '', page === 'help')}
       <p class="row">${icon('shield')}${tour ? 'Read-only tour' : ws.protected ? 'Encrypted history' : 'Stored on this Mac'}</p></footer></aside>`;
   }
@@ -452,7 +453,11 @@
     });
   }
   function intentCard() {
-    if (!suggestion || (fixing && ws.history.length > 1 && suggestion.request.kind !== 'quote') || tour)
+    if (
+      !suggestion ||
+      (fixing && ws.history.length > 1 && !['quote', 'revise'].includes(suggestion.request.kind)) ||
+      tour
+    )
       return '';
     const s = suggestion,
       e = s.source;
@@ -667,8 +672,80 @@
         )
         .join('')}</div>`;
   }
+  function agreement(d, policy) {
+    return policy === 'fixed' ? currency(d, d.fixedCents) + ' off' : d.rateBps / 100 + '% off';
+  }
+  // This comparison is advisory. Only an engine preview can authorize a change.
+  function agreementChoices(d, quantity) {
+    if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > 1000000)
+      return '<p>Enter a whole quantity between 1 and 1,000,000.</p>';
+    const gross = quantity * d.result.unit;
+    if (gross > 1e12) return '<p>That subtotal is too large to check.</p>';
+    return d.modes
+      .map((mode) => {
+        const cut =
+          mode === 'fixed' ? d.fixedCents : Number((BigInt(gross) * BigInt(d.rateBps) + 5000n) / 10000n);
+        const unchanged = quantity === d.result.quantity && cut === d.result.discount;
+        const label = cut > gross ? 'Saving exceeds subtotal' : currency(d, gross - cut + d.result.fee);
+        const status = unchanged ? (d.policy === mode ? 'Current order' : 'Same price') : 'Preview';
+        return button(
+          'revisePolicy',
+          `<span>${status} · ${agreement(d, mode)}</span><strong>${label}</strong>`,
+          mode,
+          'wide between wrap',
+          unchanged || cut > gross,
+        );
+      })
+      .join('');
+  }
+  function revisedOrder(p, done) {
+    const d = p.decision,
+      a = d.previous,
+      b = d.result;
+    const changed = d.links.filter((x) => x.versions.length > 1);
+    return panel(
+      `<div class="pad stack">
+      <div class="row between wrap"><h2>${done ? 'Revised order' : 'Revise the order'}</h2>
+        <span class="pill">${count(Object.keys(p.writes).length, 'file')}</span></div>
+      <div class="quoteResult">
+        <div><small>Quantity</small><h2>${a.quantity === b.quantity ? b.quantity + ' kept' : a.quantity + ' → ' + b.quantity}</h2></div>
+        <div><small>Order total</small><h2>${currency(d, a.total)} → ${currency(d, b.total)}</h2></div>
+      </div>
+      <div class="quoteBasis stack tight">
+        <h3>${d.previousPolicy === d.policy ? 'Keep ' + agreement(d, d.policy) : agreement(d, d.previousPolicy) + ' → ' + agreement(d, d.policy)}</h3>
+        <p>${b.quantity} × ${currency(d, b.unit)} − ${currency(d, b.discount)}${b.fee ? ' + ' + currency(d, b.fee) : ''} = ${currency(d, b.total)}</p>
+      </div>
+      <p>${changed.length ? 'Later edits in ' + count(changed.length, 'field') + ' kept. ' : ''}Check the wording around each number. Recorded calculations follow the revised price.</p>
+      <div>${button('tab', 'See how the numbers were traced ' + icon('arrow'), 'reason', 'link')}</div>
+      </div>`,
+      'hero quote',
+    );
+  }
+  function decisionEvidence(d) {
+    const names = {
+      quantity: 'Quantity',
+      unit: 'Unit price',
+      gross: 'Subtotal',
+      discount: 'Saving',
+      total: 'Total',
+      rate: 'Rate',
+      fee: 'Fee',
+    };
+    return `<div class="pad stack tight">
+      <h3>From the last approval to today</h3>
+      <p>For a single stated total, UNWIND checks the amount, currency and any named product. In ordinary prose, every best match must put the number in the same place. Confirm that its meaning still fits.</p>
+      ${d.preserve.map((x) => `<p>Kept by your earlier request · ${esc(x.path)} · ${esc(x.field)}</p>`).join('')}
+      <small>Earlier receipt</small><code class="code">${esc(d.digest)}</code>
+    </div>${d.links
+      .map(
+        (link) => `<div class="timeline">${icon('path')}<div><h3>${esc(link.path)} · ${esc(link.field)}</h3>
+        <p>${link.roles.map((x) => names[x.role] || esc(x.role)).join(' · ')} · ${count(link.versions.length, 'version')} checked</p></div></div>`,
+      )
+      .join('')}`;
+  }
   function hero(p, done) {
     if (p.quote) return quotePanel(p);
+    if (p.decision) return revisedOrder(p, done);
     const r = p.roots[0];
     const primary = String(r.before).length + String(r.after).length > 14 ? 'long' : '';
     const routes = [];
@@ -710,6 +787,7 @@
           : ''
       }
     </div>${chain}</div>
+    ${p.reversal?.transferred?.length ? '<p class="pad">Later wording kept around the restored numbers. Check each sentence below.</p>' : ''}
     <div class="later row between wrap"><span>${count(p.changes.length, 'change')}${p.alternatives.length ? ' agreed so far · ' + p.alternatives.length + ' depend on your answer' : ' across ' + count(Object.keys(p.writes).length, 'file')}</span>
     ${button('tab', 'See why ' + icon('arrow'), 'reason', 'link')}</div>`,
       'hero',
@@ -722,6 +800,7 @@
       page === 'review' &&
       !p.proposal &&
       !p.quote &&
+      !p.decision &&
       !p.alignment &&
       p.request.kind !== 'reverse' &&
       !p.roots.some((r) => r.id === c.id) &&
@@ -745,6 +824,16 @@
       ${reads.length ? `<small>Uses ${reads.map((e) => esc(e.path) + ' / ' + esc(field(e))).join(', ')}</small>` : ''}</div></div>`;
         })
         .join('');
+      if (p.decision)
+        return panel(
+          nav +
+            '<div class="sections">' +
+            decisionEvidence(p.decision) +
+            '<h3 class="pad">How the changes travel</h3>' +
+            rows +
+            '</div>',
+          'review',
+        );
       return panel(
         nav +
           `<div class="sections"><div class="pad stack tight">
@@ -792,8 +881,9 @@
   function outside(p) {
     return panel(
       `<div class="row">${icon('external', 'warm')}<h2>Outside this recovery</h2></div>
-    ${p.external.map((e) => `<div class="stack tight"><div class="row"><span class="pill alert">${esc(e.status || 'Check')}${e.simulated ? ' · Example' : ''}</span></div><h3>${esc(e.label)}</h3><p>${esc(e.next || 'Check this separately before taking any further action.')}</p></div>`).join('')}
-    <p>${p.localMessages?.length ? 'Delivery status unknown for ' + p.localMessages.map(esc).join(', ') + '. This changes the local copy only. ' : ''}${p.external.length ? '' : 'No external actions were recorded. '}Sent messages, shared calendars and bookings stay as they are. UNWIND only changes local files.</p>`,
+    ${p.external.map((e) => `<div class="stack tight"><div class="row"><span class="pill alert">${esc(e.status || 'Check')}${e.simulated ? ' · Example' : ''}</span></div><h3>${esc(e.label)}</h3>${e.comparison ? `<p><small>Recorded · stays as it was</small><br>${esc(e.comparison.recorded)}</p><p><small>With these corrections</small><br>${e.comparison.certain ? esc(e.comparison.recalculated) : 'Several results remain possible.'}</p>` : ''}<p>${esc(e.next || 'Check this separately before taking any further action.')}</p></div>`).join('')}
+    ${(p.earlierReports || []).map((x) => `<div class="stack tight"><h3>${esc(x.label)}</h3><p>Recorded earlier · ${esc(x.recorded)}</p><small>This report used earlier versions. Check it separately.</small></div>`).join('')}
+    <p>${p.localMessages?.length ? 'Delivery status unknown for ' + p.localMessages.map(esc).join(', ') + '. This changes the local copy only. ' : ''}${p.external.length || p.earlierReports?.length ? '' : 'No affected external actions were identified. '}Sent messages, shared calendars and bookings stay as they are. UNWIND only changes local files.</p>`,
       'outside pad stack info',
     );
   }
@@ -956,7 +1046,8 @@
       body = `<div class="row success">${icon('check')}<h2>Recovery recorded</h2></div>
       <p>${date(activeReceipt.time)} · ${count(Object.keys(p.writes).length, 'file')}</p>
       <div class="stack tight"><small>Verified receipt</small><code class="code">${esc(activeReceipt.digest)}</code></div>
-      ${button('reverse', icon('undo') + 'Preview reversal', activeReceipt.id, 'wide primary')}
+      ${activeReceipt.editableOrder ? button('reviseOrder', 'Change quantity or discount', activeReceipt.id, 'wide primary') : ''}
+      ${button('reverse', icon('undo') + 'Preview reversal', activeReceipt.id, activeReceipt.editableOrder ? 'wide' : 'wide primary')}
       ${button('export', icon('save') + 'Export evidence', activeReceipt.id, 'wide')}`;
     } else if (p.proposal?.pending.length) {
       const held = p.proposal.rows.filter((r) => p.proposal.pending.includes(r.group)).length;
@@ -1356,7 +1447,7 @@
     }
     const res = await rpc('find', { query: q });
     repairs = res.repairs || [];
-    if (['quote', 'packing'].includes(ws.kind) && res.suggestion) {
+    if (['quote', 'packing', 'rethink'].includes(ws.kind) && res.suggestion) {
       query = q;
       matches = res.matches;
       return showPlan(res.suggestion.request);
@@ -1402,13 +1493,31 @@
       paint();
       return;
     }
-    if (example && demoPrompts[ws.kind] && (!ws.receipts.length || ws.offer)) return sample();
+    if (
+      example &&
+      demoPrompts[ws.kind] &&
+      (!ws.receipts.length || ws.offer || (ws.kind === 'rethink' && ws.receipts.length === 1))
+    )
+      return sample();
     if (ws.receipts.length) {
       page = 'receipts';
       paint();
       return;
     }
     await find('', ws.history.length < 2);
+  }
+  async function reviewCurrentFiles(action) {
+    ws = await rpc('state', { compare: true });
+    if (!ws.recentEdits) return false;
+    const copies = ws.recentEdits.changes;
+    dialog(
+      'Include your latest edits?',
+      `<div class="stack"><p>${count(copies.length, 'file')} changed since the last saved moment.</p>
+        <div>${copies.map((c) => `<div class="row between"><strong>${esc(c.path)}</strong><span class="pill">${esc(c.status)}</span></div>`).join('')}</div>
+        <p>Save the latest copies in local history to check what can still be changed. Your working files stay as they are.</p>${fileScope()}</div>`,
+      button('saveRecent', 'Save edits and continue', action, 'primary'),
+    );
+    return true;
   }
   async function loadReceipt(id) {
     const data = await rpc('receipt', { id });
@@ -1795,7 +1904,38 @@
         return showPlan({ kind: 'undo', event: v });
       case 'receipt':
         return loadReceipt(v);
+      case 'saveRecent': {
+        const expectedCapture = ws.recentEdits.approval;
+        close();
+        await rpc('capture', { label: 'Latest edits before review', expectedCapture });
+        return act(v, activeReceipt.id);
+      }
+      case 'reviseOrder': {
+        if (await reviewCurrentFiles(key)) return;
+        const d = activeReceipt.editableOrder;
+        return dialog(
+          'Change quantity or discount',
+          `<div class="stack">
+            <p>Last approved · ${d.result.quantity} at ${currency(d, d.result.unit)} each with ${agreement(d, d.policy)}. Total ${currency(d, d.result.total)}.</p>
+            <label>Quantity<input id="revisedCount" type="number" inputmode="numeric" min="1" max="1000000" step="1" value="${d.result.quantity}"></label>
+            <p>Choose an agreement to check the files. You’ll see every proposed change before confirming.</p>
+            <div id="agreementChoices" aria-live="polite" class="stack tight">${agreementChoices(d, d.result.quantity)}</div>
+          </div>`,
+          '',
+        );
+      }
+      case 'revisePolicy': {
+        const quantity = Number($('#revisedCount').value);
+        if (!Number.isSafeInteger(quantity) || quantity <= 0 || quantity > 1000000)
+          return say('Enter a positive whole quantity up to 1,000,000.');
+        const d = activeReceipt.editableOrder;
+        if (quantity === d.result.quantity && v === d.policy) return say('That is the current order.');
+        query = '';
+        close();
+        return showPlan({ kind: 'revise', id: activeReceipt.id, quantity, policy: v });
+      }
       case 'reverse':
+        if (await reviewCurrentFiles(key)) return;
         query = '';
         return showPlan({ kind: 'reverse', id: v });
       case 'export':
@@ -1865,6 +2005,13 @@
       const q = $('#query').value;
       perform(() => find(q, page === 'search' && fixing));
     }
+  });
+  document.addEventListener('input', (e) => {
+    if (e.target.id === 'revisedCount' && activeReceipt?.editableOrder)
+      $('#agreementChoices').innerHTML = agreementChoices(
+        activeReceipt.editableOrder,
+        Number(e.target.value),
+      );
   });
   document.addEventListener('change', (e) => {
     if (e.target.id === 'gitHistory' && e.target.checked) $('#earlier').checked = false;

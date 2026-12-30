@@ -358,6 +358,7 @@ def bindings(tracks, model, main, docs, streams):
     drivers = defaultdict(set)
     products = defaultdict(set)
     quoted = defaultdict(set)
+    unit_lines = defaultdict(set)
     for series in tracks:
         x = series.now
         if (
@@ -367,6 +368,8 @@ def bindings(tracks, model, main, docs, streams):
         ):
             for key in edges(docs[x.path].formulas[x.field]["expr"]):
                 drivers[x.path].add(key)
+        if x.role == "unit" and cents(series) == model.unit:
+            unit_lines[x.path].add(x.field)
         if series.draft and x.role != "excluded":
             if x.role in ("money", "gross", "total") and cents(series) in (model.gross, model.total):
                 quoted[x.path].add(x.field)
@@ -381,11 +384,28 @@ def bindings(tracks, model, main, docs, streams):
             )[:3]
         )
 
+    # A draft can state count and unit price together, then give the total
+    # on another line. Require the quote's product phrase on both unit lines.
+    source = main.now
+
+    def unit_line(x):
+        return (
+            source.field in unit_lines[source.path]
+            and x.field in unit_lines[x.path]
+            and quoted[x.path]
+            and phrase(x) == phrase(source)
+            and not re.search(
+                r"\b(stock|already|inventory|other|spare|pending|damage[d]?|returned?|reserve[d]?)\b",
+                x.label + " " + x.tail,
+                re.I,
+            )
+        )
+
     for series in tracks:
         x = series.now
         if (
             series.draft
-            and x.field in quoted[x.path]
+            and (x.field in quoted[x.path] or unit_line(x))
             and follows(series, series.values, model.quantity)
             and phrase(x)
         ):
@@ -910,6 +930,9 @@ def build(journal, request, answers, docs, ordinary):
             valid.append(mode)
             solutions[mode] = compatible
     require(valid, "The workbook disagrees with the inferred price. Review its formulas.")
+    # Remember the compatible alternatives *before* applying an explicit
+    # instruction. A later, separately approved correction can change it.
+    compatible_terms = {k: model.corrected(quantity, k) for k in valid}
     if request.get("keepPercentage"):
         require(
             "rate" in valid,
@@ -988,7 +1011,12 @@ def build(journal, request, answers, docs, ordinary):
         for k in ("protect", "unresolved"):
             if k in request:
                 raw[k] = request[k]
-        plan, writes = ordinary(journal, raw, {})
+        aliases = {
+            journal.read(s.now.path, s.now.field)
+            for s, role in links
+            if s.now.path in include and role in ("discount", "rate") and not inverse
+        }
+        plan, writes = ordinary(journal, raw, {}, aliases=aliases)
         actual = {(c["path"], c["field"]): c["after"] for c in plan["changes"]}
         if row["total"] < 0 or row["discount"] > row["gross"]:
             plan["errors"].append(
@@ -1015,7 +1043,10 @@ def build(journal, request, answers, docs, ordinary):
             "currency": symbol,
             "rateBps": model.rate,
             "policy": selected,
-            "possibilities": {k: model.corrected(quantity, k) for k in valid},
+            "possibilities": {k: compatible_terms[k] for k in valid},
+            "otherTerms": {}
+            if inverse
+            else {k: v for k, v in compatible_terms.items() if k not in valid},
             "result": row,
             "ranking": choices,
             "included": sorted(include),

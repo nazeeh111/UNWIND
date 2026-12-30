@@ -61,6 +61,10 @@ For projection, 323 of 1,104 cases with an uncertain past needed no answer. The 
 
 For column repair, the matching oracle found 282 feasible graphs with forced changes that had to wait. The one-answer selector guaranteed a combined 1,941 additional settled rows. Choosing the largest domain gave 1,858. Minimizing the largest remaining partition gave 1,849. The first available question gave 1,473. Baseline ties follow input order. These are sums of per-case worst outcomes on the generator, not observed benefits in a population. The adjustment oracle found no guaranteed strategy in 205 cases and multiple useful trade-offs in 373. Its generated programs use a single flexible input. Separate regressions cover simultaneous changes and irrelevant hidden variables.
 
+### Returning to an earlier decision
+
+[Revising an agreement](decisions.md) tests whether two histories can reach the same working files. For each of 12 designs we first observed the two original answers separately. We then compared both directions of a later change of answer after a human rewrite and two versioned calculations. [All 24 folder comparisons](../evidence/decision-paths.json) matched byte for byte. The input documents use three programmed layouts. The outside observations and private journals are intentionally separate. A [fresh reader’s example](../evidence/decision-transfer.json) exposed an omitted draft and an unsupported rewrite before becoming a regression case. No success rate on an unseen population follows.
+
 ### Interruption and continuity
 
 [Twenty-nine process-death cases](../evidence/process-deaths.json) stop a child at preparation, a partial write, full staged content, flush, individual exchanges, post-verification or a lost reply after commit. An independent read checks the journal and actual file bytes before any resumption. The test compares the exact set of exchanges required with the exchanges performed. Both finish and reverse paths are exercised where possible.
@@ -68,6 +72,9 @@ For column repair, the matching oracle found 282 feasible graphs with forced cha
 [Regression cases](../tests/test_transitions.py) cover a formula replaced with its numerically identical literal, a rounded result that still needs a stored value, a restored prior reader, a same-value proposal with a condition, a no-op decision and consistency of successor records. These are functional tests. They cannot establish power-loss durability, safety under arbitrary races or resilience to a malicious writer.
 
 ## Related work and the choices it informed
+
+- [Greenberg’s algorithms for all longest common subsequences](https://arxiv.org/abs/cs/0211001) distinguish a common string from the ways it occurs. UNWIND asks a narrower question about one particular position in every optimal alignment. The [enumeration check](../research/transport_oracle.py) tests both the engine’s prefix and suffix calculation and the reader’s shortest-path counts.
+- [Verifying semantic conflict freedom in three-way merges](https://arxiv.org/abs/1802.06551) relates behavior across versions of a program. Here we can execute both orders of a bounded set of document edits and compare the actual results. The file experiment does not establish general semantic equivalence.
 
 - [RETRO](https://people.csail.mit.edu/nickolai/papers/kim-retro.pdf) and [WARP](https://taesoo.kim/pubs/2011/chandra%3Awarp.pdf) established selective re-execution and repair across system and web histories. [Azurite](https://www.cs.cmu.edu/~azurite/) demonstrates selective undo at finer editing granularity. UNWIND’s local file adapters operate at recorded fields, without replaying live side effects.
 - [Historical what-if queries](https://arxiv.org/abs/2203.12860) study changes to past transactions and their consequences. [Replicated register undo](https://arxiv.org/abs/2404.11308) addresses concurrent editing. The replica model here assumes common atomic action order and named version reads. It is not a general collaborative text or conflict-free replicated data type implementation.

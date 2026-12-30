@@ -492,6 +492,34 @@ class Journal:
             )
         return events
 
+    def capture_key(self, files):
+        return seal(
+            {"purpose": "save current edits", "scope": self.scope, "head": self.head, "files": files}
+        )
+
+    def recent_edits(self):
+        """Inspect disk before offering to save new copies, including additions and removals."""
+        require(not self.pending, "Resolve the interrupted recovery first.")
+        files, _ = self.folder.scan(self.current)
+        previous = self.current
+        if files == previous:
+            return None
+        return {
+            "approval": self.capture_key(files),
+            "changes": [
+                {
+                    "path": name,
+                    "status": "new"
+                    if name not in previous
+                    else "missing"
+                    if name not in files
+                    else "edited",
+                }
+                for name in sorted(previous.keys() | files.keys())
+                if previous.get(name) != files.get(name)
+            ],
+        }
+
     def capture(
         self,
         label,
@@ -508,6 +536,7 @@ class Journal:
         archived=None,
         preface=(),
         assertions=None,
+        expected_capture=None,
     ):
         require(not self.pending, "Finish or reverse the interrupted repair first.")
         require(isinstance(label, str) and label.strip() and len(label) <= 300, "Name this moment.")
@@ -525,6 +554,11 @@ class Journal:
             files or self.current,
             "No supported documents found. Select the folder containing the files.",
         )
+        if expected_capture is not None:
+            require(
+                self.capture_key(files) == expected_capture,
+                "The folder changed while you were reviewing it. Check the latest edits again.",
+            )
         if assertions is not None:
             actual = {slot(n, k): v for n, d in docs.items() for k, v in d.fields.items()}
             require(

@@ -60,7 +60,7 @@ class Part:
         require(len(self.spans) < MAX_FIELDS, "Too many fields in this file.")
         self.spans[key] = Span(start, end, value, encode)
 
-    def render(self, changes, populate=()):
+    def render(self, changes, populate=(), reference=None):
         chunks, at = [], 0
         for key, span in sorted(self.spans.items(), key=lambda e: e[1].start):
             if key not in changes or (key not in populate and same(span.value, changes[key])):
@@ -69,6 +69,14 @@ class Part:
             value = span.encode(changes[key])
             if type(self.data) is bytes:
                 value = value.encode("utf-8")
+            if reference and key in self.numbers and key in reference.numbers:
+                old = reference.spans[key]
+                # Preserve a returning numeric literal's decimal spelling, e.g. 119.70.
+                # Never copy an element, formula, format or neighboring field.
+                if same(old.value, changes[key]):
+                    raw = reference.data[old.start : old.end]
+                    if re.fullmatch(rb"-?\d{1,15}(?:\.\d{1,8})?", raw):
+                        value = raw
             chunks.extend((self.data[at : span.start], value))
             at = span.end
         chunks.append(self.data[at:])
@@ -96,7 +104,7 @@ class Document:
             0 < len(self.fields) <= MAX_FIELDS, f"No supported fields or too many fields in {name}."
         )
 
-    def patch(self, changes):
+    def patch(self, changes, *, reference=None):
         require(
             changes.keys() <= self.fields.keys() and all(scalar(v) for v in changes.values()),
             "The requested field is missing or its new value is too large.",
@@ -124,7 +132,8 @@ class Document:
                 dst.comment = src.comment
                 for item in src.infolist():
                     p = self.parts.get(item.filename)
-                    data = p.render(changes, populate) if p else src.read(item)
+                    sample = reference.parts.get(item.filename) if reference else None
+                    data = p.render(changes, populate, sample) if p else src.read(item)
                     dst.writestr(item, data)
             data = output.getvalue()
         parsed = parse(self.name, data)
